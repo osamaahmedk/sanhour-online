@@ -18,7 +18,7 @@
 //    categories, users, shops, products, offers, services, reviews, ads,
 //    job_ads, service_requests, service_bids, dealer_listings,
 //    wishlists, notifications, notification_queue,
-//    settings (general + locations), referrals, admin_audit_log
+//    settings (general + locations), admin_audit_log
 //
 // 4. ANTI-FREEZE: batches ≤ 25 عنصراً + تأخير 150ms بين كل batch
 //    + try/catch مستقل لكل خطوة داخل المرحلة.
@@ -90,10 +90,10 @@ class DatabaseSeeder {
   // ─────────────────────────────────────────────────────────────────────────
   static Future<void> seedAll({
     ProgressCallback? onProgress,
-    bool allowSuperAdmin = false,
   }) async {
-    // ✅ السماح بالرفع في وضع الاختبار أو لصاحب صلاحية Super Admin صراحةً
-    if (!BuildFlags.mockModeEnabled && !allowSuperAdmin) {
+    // ✅ إصلاح مشكلة #5: تتجاوز الـ seeder تلقائياً إلا في وضع الاختبار
+    // (Debug عادي أو --dart-define=ENABLE_MOCK_MODE=true صراحةً)
+    if (!BuildFlags.mockModeEnabled) {
       developer.log('DatabaseSeeder: skipped (mock mode disabled)',
           name: 'DatabaseSeeder');
       return;
@@ -153,7 +153,7 @@ class DatabaseSeeder {
   /// تلقائيًا، ولو اتسابت هتفضل يتيمة).
   ///
   /// ⚠️ محتوى التطبيق فقط. مقصود إنها مش بتشمل: users، settings، activation_codes،
-  /// notifications، wishlists، complaints، referrals، admin_audit_log.
+  /// notifications، wishlists، complaints، admin_audit_log.
   static const Map<String, List<String>> _cleanableCollections = {
     'shops': ['daily_stats'],
     'products': [],
@@ -436,7 +436,6 @@ class DatabaseSeeder {
         'shopRole': 'owner',
         'profileImageUrl': 'https://ui-avatars.com/api/?name=Admin&background=5E35B1&color=fff',
         'fcmToken': '',
-        'referralCode': 'SAN9A7K2M',
         'linkedShopId': '',
         'isSuspended': false,
         'isDeleted': false,
@@ -453,7 +452,6 @@ class DatabaseSeeder {
         'shopRole': 'owner',
         'profileImageUrl': 'https://ui-avatars.com/api/?name=Merchant&background=1E88E5&color=fff',
         'fcmToken': '',
-        'referralCode': 'SAN4P8X1Q',
         'linkedShopId': 'shop_bakery',
         'isSuspended': false,
         'isDeleted': false,
@@ -470,7 +468,6 @@ class DatabaseSeeder {
         'shopRole': null,
         'profileImageUrl': 'https://ui-avatars.com/api/?name=Sara&background=E53935&color=fff',
         'fcmToken': '',
-        'referralCode': 'SAN6R3W9L',
         'linkedShopId': '',
         'isSuspended': false,
         'isDeleted': false,
@@ -487,7 +484,6 @@ class DatabaseSeeder {
         'shopRole': null,
         'profileImageUrl': 'https://ui-avatars.com/api/?name=Ali&background=00897B&color=fff',
         'fcmToken': '',
-        'referralCode': 'SAN2T5N8V',
         'linkedShopId': '',
         'isSuspended': false,
         'isDeleted': false,
@@ -504,7 +500,6 @@ class DatabaseSeeder {
         'shopRole': 'owner',
         'profileImageUrl': 'https://ui-avatars.com/api/?name=Fatma&background=F44336&color=fff',
         'fcmToken': '',
-        'referralCode': 'SAN7C4J6B',
         'linkedShopId': 'shop_fashion',
         'isSuspended': false,
         'isDeleted': false,
@@ -1023,7 +1018,7 @@ class DatabaseSeeder {
   static Future<void> _phase9CommunityContent(
       void Function(int, String, int, {String? detail}) report) async {
     const phase = 9;
-    const name = 'وظائف وطلبات وديلز';
+    const name = 'وظائف وطلبات وديلر';
     report(phase, name, 0);
 
     final now = DateTime.now();
@@ -1204,11 +1199,11 @@ class DatabaseSeeder {
         items: dealerListings,
         buildData: (item) => item,
         onBatchDone: (done, total) =>
-            report(phase, name, 60 + (done * 40 ~/ total), detail: 'ديلز: $done/$total'),
+            report(phase, name, 60 + (done * 40 ~/ total), detail: 'ديلر: $done/$total'),
       );
 
       report(phase, name, 100, detail:
-          'تم: ${jobAds.length} وظائف + ${serviceRequests.length} طلبات + ${dealerListings.length} ديلز');
+          'تم: ${jobAds.length} وظائف + ${serviceRequests.length} طلبات + ${dealerListings.length} ديلر');
     } catch (e, s) {
       developer.log('Phase $phase error: $e', name: 'DatabaseSeeder', error: e, stackTrace: s);
       report(phase, name, 100, detail: '⚠️ خطأ: $e');
@@ -1365,16 +1360,6 @@ class DatabaseSeeder {
 
       await _delay();
 
-      // ── Referrals ──────────────────────────────────────────────────────────
-      await _db.collection('referrals').add({
-        'referrerId': 'mock_merchant',
-        'referredId': 'user_003',
-        'newUserId': 'user_003',
-        'bonusDays': 7,
-        'referrerBonusDays': 7,
-        'appliedAt': FieldValue.serverTimestamp(),
-        'createdAt': FieldValue.serverTimestamp(),
-      });
 
       report(phase, name, 70, detail: 'تم: الإحالات');
       await _delay();

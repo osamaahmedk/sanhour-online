@@ -58,17 +58,28 @@ jobs:
       - name: Run Unit & Widget Tests
         run: flutter test --no-pub
 
-      - name: Generate Production Keystore (if key.properties is missing)
+      - name: Configure Persistent Release Keystore (from GitHub Secrets)
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
-          if [ ! -f "android/key.properties" ]; then
-            echo "Generating release keystore for APK signing..."
-            keytool -genkey -v -keystore android/app/sanhour-release-key.jks \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -alias sanhour_key \
-              -storepass sanhourOnline2026 \
-              -keypass sanhourOnline2026 \
-              -dname "CN=Sanhour Online, OU=Mobile, O=Sanhour, L=Fayoum, ST=Fayoum, C=EG"
-            printf "storePassword=sanhourOnline2026\nkeyPassword=sanhourOnline2026\nkeyAlias=sanhour_key\nstoreFile=sanhour-release-key.jks\n" > android/key.properties
+          set -euo pipefail
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ]; then
+            echo "Decoding persistent release keystore from GitHub Secrets..."
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/sanhour-release-key.jks
+            KEY_PASS="${ANDROID_KEY_PASSWORD:-$ANDROID_KEYSTORE_PASSWORD}"
+            {
+              printf "storePassword=%s\n" "$ANDROID_KEYSTORE_PASSWORD"
+              printf "keyPassword=%s\n" "$KEY_PASS"
+              printf "keyAlias=%s\n" "$ANDROID_KEY_ALIAS"
+              printf "storeFile=sanhour-release-key.jks\n"
+            } > android/key.properties
+            echo "✅ Persistent release signing configured."
+          else
+            echo "⚠️ WARNING: ANDROID_KEYSTORE_BASE64 / ANDROID_KEYSTORE_PASSWORD / ANDROID_KEY_ALIAS secrets are not configured yet."
+            echo "⚠️ Falling back to Android debug signing for this build (APK updates will require persistent keystore secrets)."
           fi
 
       - name: Build Android APK

@@ -11,7 +11,6 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/user.dart';
 import '../services/notification_service.dart';
-import '../services/referral_service.dart';
 import '../utils/constants.dart';
 
 enum AuthStatus {
@@ -214,21 +213,6 @@ class AuthProvider with ChangeNotifier {
   void _onLoginSuccess() {
     _subscribeToNotificationTopics();
     _claimPendingShopsByPhone();
-    _ensureReferralCode();
-  }
-
-  Future<void> _ensureReferralCode() async {
-    final u = _user;
-    if (u == null || (u.referralCode != null && u.referralCode!.isNotEmpty)) {
-      return;
-    }
-    try {
-      final code = await ReferralService.generateReferralCode(u.id);
-      if (_user != null && _user!.id == u.id) {
-        _user = _user!.copyWith(referralCode: code);
-        notifyListeners();
-      }
-    } catch (_) {}
   }
 
   /// ✅ P0-3 Fix: المطالبة بالمحلات المعلقة عبر Cloud Function التي تتحقق من تطابق رقم الهاتف على الخادم
@@ -613,7 +597,6 @@ class AuthProvider with ChangeNotifier {
     required String phone,
     required String password,
     required String userType,
-    String? referralCode,
   }) async {
     const allowedTypes = ['customer', 'merchant'];
     if (!allowedTypes.contains(userType)) {
@@ -671,12 +654,6 @@ class AuthProvider with ChangeNotifier {
       });
       await batch.commit();
 
-      if (referralCode != null && referralCode.trim().isNotEmpty) {
-        unawaited(ReferralService.applyReferralCode(
-          newUserId: uid,
-          referralCode: referralCode.trim(),
-        ));
-      }
 
       _user = newUser.copyWith(userType: userType);
       final prefs = await SharedPreferences.getInstance();
@@ -721,7 +698,6 @@ class AuthProvider with ChangeNotifier {
     String userType, {
     String? phone,
     String? photoUrl,
-    String? referralCode,
   }) async {
     const allowedTypes = ['customer', 'merchant'];
     if (!allowedTypes.contains(userType)) {
@@ -786,12 +762,6 @@ class AuthProvider with ChangeNotifier {
       });
       await batch.commit();
 
-      if (referralCode != null && referralCode.trim().isNotEmpty) {
-        unawaited(ReferralService.applyReferralCode(
-          newUserId: newUser.id,
-          referralCode: referralCode.trim(),
-        ));
-      }
 
       _user = isOwnerAdmin ? newUser : newUser.copyWith(userType: userType);
       final prefs = await SharedPreferences.getInstance();

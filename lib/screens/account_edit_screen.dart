@@ -1,15 +1,13 @@
 // lib/screens/account_edit_screen.dart
-// شاشة تعديل الحساب — الاسم، اسم المستخدم، الصورة الشخصية، وكود الدعوة
+// شاشة تعديل الحساب — الاسم، اسم المستخدم، الصورة الشخصية، والهاتف
 import 'dart:io';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:image_picker/image_picker.dart';
 import '../providers/auth_provider.dart';
 import '../models/user.dart';
 import '../services/media_upload_service.dart';
-import '../services/referral_service.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../utils/constants.dart';
 
@@ -32,15 +30,11 @@ class _AccountEditScreenState extends State<AccountEditScreen> {
   bool _isUploadingPhoto = false;
   double? _photoProgress;
   String _currentPhotoUrl = '';
-  String _referralCode = '';
-  int _referralCount = 0;
-  bool _loadingReferral = false;
 
   @override
   void initState() {
     super.initState();
     _prefillData();
-    _loadReferralInfo();
   }
 
   @override
@@ -58,25 +52,6 @@ class _AccountEditScreenState extends State<AccountEditScreen> {
     _usernameCtrl.text = user.username;
     _phoneCtrl.text = user.phone;
     _currentPhotoUrl = user.profileImageUrl ?? '';
-  }
-
-  Future<void> _loadReferralInfo() async {
-    final user = context.read<AuthProvider>().user;
-    if (user == null || user.id.isEmpty) return;
-    setState(() => _loadingReferral = true);
-    try {
-      final code = await ReferralService.getOrCreateCode(user.id);
-      final count = await ReferralService.getReferralCount(user.id);
-      if (mounted) {
-        setState(() {
-          _referralCode = code;
-          _referralCount = count;
-          _loadingReferral = false;
-        });
-      }
-    } catch (_) {
-      if (mounted) setState(() => _loadingReferral = false);
-    }
   }
 
   Future<void> _pickPhoto() async {
@@ -666,67 +641,6 @@ class _AccountEditScreenState extends State<AccountEditScreen> {
                 ],
               );
             }),
-
-            // ── بطاقة كود الدعوة الخاص بالمستخدم ───────────────────────
-            if (user != null && _referralCode.isNotEmpty) ...[
-              const SizedBox(height: 24),
-              _fieldLabel('كود الدعوة الخاص بك'),
-              const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF5E35B1).withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                      color: const Color(0xFF5E35B1).withValues(alpha: 0.25)),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.card_giftcard, color: Color(0xFF5E35B1)),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          SelectableText(
-                            _referralCode,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
-                              letterSpacing: 1.2,
-                              color: Color(0xFF5E35B1),
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            'عدد الأصدقاء المدعوين: $_referralCount',
-                            style: TextStyle(
-                                fontSize: 12, color: Colors.grey[600]),
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'نسخ الكود',
-                      icon: const Icon(Icons.copy,
-                          size: 20, color: Color(0xFF5E35B1)),
-                      onPressed: () {
-                        Clipboard.setData(ClipboardData(text: _referralCode));
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('تم نسخ كود الدعوة ✅'),
-                            duration: Duration(seconds: 2),
-                          ),
-                        );
-                      },
-                    ),
-                  ],
-                ),
-              ),
-            ] else if (_loadingReferral) ...[
-              const SizedBox(height: 16),
-              const Center(child: LinearProgressIndicator()),
-            ],
 
             const SizedBox(height: 40),
 

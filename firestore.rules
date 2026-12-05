@@ -83,10 +83,9 @@ service cloud.firestore {
     }
 
     function isServiceProvider() {
-      return hasSessionIdentity() && (
-        exists(/databases/$(database)/documents/service_providers/$(appUid()))
-        || (userDocExists() && getUserData().get('businessType', '') == 'service_provider')
-      );
+      return hasSessionIdentity()
+        && exists(/databases/$(database)/documents/service_providers/$(appUid()))
+        && get(/databases/$(database)/documents/service_providers/$(appUid())).data.get('isVerified', false) == true;
     }
 
     function isShopOwner(shopId) {
@@ -513,7 +512,15 @@ service cloud.firestore {
           && request.resource.data.title.size() <= 200
           && request.resource.data.body is string
           && request.resource.data.body.size() <= 1000
-          && request.resource.data.type is string
+          && request.resource.data.targetUserId != appUid()
+          && request.resource.data.type in [
+            'collection_invite',
+            'invite_accepted',
+            'new_bid',
+            'bid_accepted',
+            'new_review',
+            'shop_team_invite'
+          ]
           && request.resource.data.isRead == false
           && request.resource.data.createdAt == request.time);
       allow update: if hasSessionIdentity()
@@ -596,12 +603,21 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
-    // ── Service Providers (P1-8 Fixed) ────────────────────────────────────────
+    // ── Service Providers (Verified-Only Access to Service Requests) ──────────
     match /service_providers/{providerId} {
       allow read: if true;
-      allow create, update: if (hasSessionIdentity()
+      allow create: if (hasSessionIdentity()
           && appUid() == providerId
           && request.resource.data.userId == appUid()
+          && request.resource.data.get('isVerified', false) == false
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0
+          && request.resource.data.name.size() <= 150)
+        || hasModPerm('manageShops');
+      allow update: if (hasSessionIdentity()
+          && appUid() == providerId
+          && request.resource.data.userId == appUid()
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isVerified', 'verifiedAt', 'verifiedBy'])
           && request.resource.data.name is string
           && request.resource.data.name.size() > 0
           && request.resource.data.name.size() <= 150)
@@ -609,14 +625,47 @@ service cloud.firestore {
       allow delete: if (hasSessionIdentity() && appUid() == providerId) || hasModPerm('manageShops');
     }
 
-    // ── Referrals (P0-6 Fixed: كتابة حصرية عبر Cloud Function redeemReferralCode) ──
+    // ── Referrals (Disabled / Removed) ────────────────────────────────────────
     match /referrals/{referralId} {
-      allow read: if (hasSessionIdentity() && (
-        resource.data.referrerId == appUid()
-        || resource.data.get('referredId', '') == appUid()
-        || resource.data.get('newUserId', '') == appUid()
-      )) || hasModPerm('manageUsers');
-      allow create, update, delete: if false;
+      allow read, write: if false;
+    }
+
+    // ── Shop Claim Requests (Admin-Approved Only) ─────────────────────────────
+    match /shop_claim_requests/{reqId} {
+      allow read: if (hasSessionIdentity() && resource.data.requesterId == appUid())
+        || hasModPerm('manageShops');
+      allow create: if hasSessionIdentity()
+        && request.resource.data.requesterId == appUid()
+        && request.resource.data.shopId is string
+        && request.resource.data.shopId.size() > 0
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if hasModPerm('manageShops');
+    }
+
+    // ── Shop Team Invites (Explicit User Consent Required) ────────────────────
+    match /shop_team_invites/{inviteId} {
+      allow read: if (hasSessionIdentity()
+          && (resource.data.inviteeId == appUid() || resource.data.inviterId == appUid()))
+        || hasModPerm('manageShops');
+      allow create: if hasSessionIdentity()
+        && request.resource.data.inviterId == appUid()
+        && request.resource.data.shopId is string
+        && isShopOwner(request.resource.data.shopId)
+        && request.resource.data.inviteeId is string
+        && request.resource.data.inviteeId != appUid()
+        && request.resource.data.role in ['partner', 'worker']
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time;
+      allow update: if (hasSessionIdentity()
+          && resource.data.inviteeId == appUid()
+          && resource.data.status == 'pending'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'respondedAt'])
+          && request.resource.data.status in ['accepted', 'rejected'])
+        || hasModPerm('manageShops');
+      allow delete: if (hasSessionIdentity()
+          && (resource.data.inviterId == appUid() || resource.data.inviteeId == appUid()))
+        || hasModPerm('manageShops');
     }
 
     // ── Share Analytics (نقرات روابط المشاركة) ─────────────────────────────────

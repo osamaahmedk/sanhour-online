@@ -26,7 +26,6 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
   final _nameController = TextEditingController();
   final _usernameController = TextEditingController();
   final _phoneController = TextEditingController();
-  final _referralCodeController = TextEditingController();
   String _userType = 'customer';
 
   File? _pickedPhoto;
@@ -37,7 +36,6 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
     _nameController.dispose();
     _usernameController.dispose();
     _phoneController.dispose();
-    _referralCodeController.dispose();
     super.dispose();
   }
 
@@ -119,9 +117,6 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
       _userType,
       phone: _phoneController.text.trim(),
       photoUrl: uploadedPhotoUrl,
-      referralCode: _referralCodeController.text.trim().isNotEmpty
-          ? _referralCodeController.text.trim()
-          : null,
     );
 
     if (!mounted) return;
@@ -351,18 +346,6 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                 ),
                 const SizedBox(height: 16),
 
-                // ── كود الدعوة ──────────────────────────────────
-                TextFormField(
-                  controller: _referralCodeController,
-                  textInputAction: TextInputAction.done,
-                  textCapitalization: TextCapitalization.characters,
-                  decoration: const InputDecoration(
-                    labelText: 'كود الدعوة (اختياري)',
-                    hintText: 'مثال: SAN-AB12CD',
-                    prefixIcon: Icon(Icons.card_giftcard_outlined),
-                    border: OutlineInputBorder(),
-                  ),
-                ),
                 const SizedBox(height: 28),
 
                 SizedBox(

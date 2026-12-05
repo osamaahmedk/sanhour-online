@@ -65,10 +65,6 @@ class AppUser {
   final String? profileImageUrl;
   final String? linkedShopId;
   final String? businessType;
-  final String? referralCode;
-  final String? referredBy;
-  final int referralCount;
-  final int referralBonusDaysEarned;
   final ModeratorPermissions? moderatorPermissions;
 
   AppUser({
@@ -82,10 +78,6 @@ class AppUser {
     this.profileImageUrl,
     this.linkedShopId,
     this.businessType,
-    this.referralCode,
-    this.referredBy,
-    this.referralCount = 0,
-    this.referralBonusDaysEarned = 0,
     this.moderatorPermissions,
   });
 
@@ -123,11 +115,6 @@ class AppUser {
           : (map['photoUrl'] as String?),
       linkedShopId: map['linkedShopId'] as String?,
       businessType: map['businessType'] as String?,
-      referralCode: map['referralCode'] as String?,
-      referredBy: map['referredBy'] as String?,
-      referralCount: (map['referralCount'] as num?)?.toInt() ?? 0,
-      referralBonusDaysEarned:
-          (map['referralBonusDaysEarned'] as num?)?.toInt() ?? 0,
       moderatorPermissions: rawPerms is Map
           ? ModeratorPermissions.fromMap(Map<String, dynamic>.from(rawPerms))
           : null,
@@ -146,10 +133,6 @@ class AppUser {
       'profileImageUrl': profileImageUrl,
       'linkedShopId': linkedShopId,
       if (businessType != null) 'businessType': businessType,
-      if (referralCode != null) 'referralCode': referralCode,
-      if (referredBy != null) 'referredBy': referredBy,
-      'referralCount': referralCount,
-      'referralBonusDaysEarned': referralBonusDaysEarned,
       if (moderatorPermissions != null)
         'moderatorPermissions': moderatorPermissions!.toMap(),
     };
@@ -168,10 +151,6 @@ class AppUser {
     Object? profileImageUrl = _sentinel,
     String? linkedShopId,
     String? businessType,
-    String? referralCode,
-    String? referredBy,
-    int? referralCount,
-    int? referralBonusDaysEarned,
     ModeratorPermissions? moderatorPermissions,
   }) {
     return AppUser(
@@ -187,11 +166,6 @@ class AppUser {
           : profileImageUrl as String?,
       linkedShopId: linkedShopId ?? this.linkedShopId,
       businessType: businessType ?? this.businessType,
-      referralCode: referralCode ?? this.referralCode,
-      referredBy: referredBy ?? this.referredBy,
-      referralCount: referralCount ?? this.referralCount,
-      referralBonusDaysEarned:
-          referralBonusDaysEarned ?? this.referralBonusDaysEarned,
       moderatorPermissions: moderatorPermissions ?? this.moderatorPermissions,
     );
   }
