@@ -1,10 +1,17 @@
 // lib/screens/complete_profile_screen.dart
-// ✅ Fix #164: كل النصوص مترجمة للعربية
-// ✅ Fix #113: validators null-safe بدون force-unwrap
-// ✅ Fix #122: دعم كود الدعوة الاختياري والوضع الليلي الكامل
-import 'package:material_ui/material_ui.dart';
+// ✅ شاشة إكمال البيانات بعد تسجيل الدخول بجوجل أو فيسبوك لأول مرة:
+// - لا يتم أخذ الاسم أو الصورة من جوجل/فيسبوك؛ المستخدم يدخلهما بنفسه
+// - رقم الهاتف اختياري للمستخدم العادي، وإجباري للتاجر (بدون رسالة تأكيد حالياً)
+import 'dart:io';
+import 'package:firebase_auth/firebase_auth.dart' show FirebaseAuth;
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
+import '../services/media_upload_service.dart';
+import '../utils/constants.dart';
 import 'main_screen.dart';
 
 class CompleteProfileScreen extends StatefulWidget {
@@ -18,15 +25,83 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _usernameController = TextEditingController();
+  final _phoneController = TextEditingController();
   final _referralCodeController = TextEditingController();
   String _userType = 'customer';
+
+  File? _pickedPhoto;
+  bool _isUploadingPhoto = false;
 
   @override
   void dispose() {
     _nameController.dispose();
     _usernameController.dispose();
+    _phoneController.dispose();
     _referralCodeController.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickPhoto() async {
+    if (kIsWeb) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('يمكنك إضافة الصورة الشخصية من صفحة تعديل الحساب لاحقاً.'),
+        ),
+      );
+      return;
+    }
+    try {
+      final XFile? picked = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 80,
+        maxWidth: 600,
+        maxHeight: 600,
+      );
+      if (picked != null && mounted) {
+        setState(() => _pickedPhoto = File(picked.path));
+      }
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('تعذّر اختيار الصورة. يمكنك إضافتها لاحقاً من تعديل الحساب.'),
+          backgroundColor: Colors.orange,
+        ),
+      );
+    }
+  }
+
+  Future<String?> _tryUploadPhoto() async {
+    if (_pickedPhoto == null) return null;
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null || uid.isEmpty) return null;
+    setState(() => _isUploadingPhoto = true);
+    try {
+      return await MediaUploadService.uploadFile(
+        file: _pickedPhoto!,
+        folder: 'users/$uid',
+        kind: MediaKind.image,
+        fileName: 'profile.jpg',
+      );
+    } catch (_) {
+      // في حال عدم تفعيل Firebase Storage على خطة Spark نكمل التسجيل بدون تعطيل المستخدم
+      return null;
+    } finally {
+      if (mounted) setState(() => _isUploadingPhoto = false);
+    }
+  }
+
+  String? _validatePhone(String? val) {
+    final raw = (val ?? '').trim();
+    if (_userType == 'merchant' && raw.isEmpty) {
+      return 'رقم الهاتف إجباري للتجار (بدون رسالة تأكيد حالياً)';
+    }
+    if (raw.isEmpty) return null;
+    final normalized = AppConstants.normalizePhoneToLocal(raw);
+    if (!RegExp(r'^01[0-9]{9}$').hasMatch(normalized)) {
+      return 'أدخل رقم هاتف مصري صحيح (11 رقم يبدأ بـ 01)';
+    }
+    return null;
   }
 
   Future<void> _submitProfile() async {
@@ -35,10 +110,15 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
     final auth = context.read<AuthProvider>();
     final navigator = Navigator.of(context);
 
+    final uploadedPhotoUrl = await _tryUploadPhoto();
+    if (!mounted) return;
+
     final error = await auth.completeRegistration(
       _nameController.text.trim(),
       _usernameController.text.trim(),
       _userType,
+      phone: _phoneController.text.trim(),
+      photoUrl: uploadedPhotoUrl,
       referralCode: _referralCodeController.text.trim().isNotEmpty
           ? _referralCodeController.text.trim()
           : null,
@@ -67,14 +147,32 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
-    final isLoading = auth.status == AuthStatus.authenticating;
+    final isLoading =
+        auth.status == AuthStatus.authenticating || _isUploadingPhoto;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isMerchant = _userType == 'merchant';
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('إكمال بيانات الحساب'),
-        backgroundColor: const Color(0xFF3D6B5E),
+        title: const Text('إعداد حسابك الجديد'),
+        backgroundColor: const Color(0xFF5E35B1),
         foregroundColor: Colors.white,
+        automaticallyImplyLeading: false,
+        actions: [
+          TextButton.icon(
+            onPressed: isLoading
+                ? null
+                : () async {
+                    await auth.logout();
+                    if (!context.mounted) return;
+                    Navigator.pushNamedAndRemoveUntil(
+                        context, '/login', (_) => false);
+                  },
+            icon: const Icon(Icons.logout, color: Colors.white, size: 18),
+            label: const Text('تغيير الحساب',
+                style: TextStyle(color: Colors.white, fontSize: 12)),
+          ),
+        ],
       ),
       body: Center(
         child: SingleChildScrollView(
@@ -86,17 +184,62 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Icon(Icons.person_add_alt_1,
-                    size: 80, color: Color(0xFF3D6B5E)),
-                const SizedBox(height: 20),
+                // ── اختيار الصورة الشخصية (اختياري، بدون نسخ صورة جوجل/فيسبوك) ──
+                Center(
+                  child: Stack(
+                    children: [
+                      GestureDetector(
+                        onTap: isLoading ? null : _pickPhoto,
+                        child: Container(
+                          width: 96,
+                          height: 96,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: const Color(0xFF5E35B1)
+                                .withValues(alpha: isDark ? 0.22 : 0.10),
+                            border: Border.all(
+                              color: const Color(0xFF5E35B1),
+                              width: 2.5,
+                            ),
+                          ),
+                          child: ClipOval(
+                            child: _pickedPhoto != null
+                                ? Image.file(_pickedPhoto!, fit: BoxFit.cover)
+                                : const Icon(Icons.person_add_alt_1,
+                                    size: 42, color: Color(0xFF5E35B1)),
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        bottom: 0,
+                        right: 0,
+                        child: GestureDetector(
+                          onTap: isLoading ? null : _pickPhoto,
+                          child: Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: const BoxDecoration(
+                              color: Color(0xFF5E35B1),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(Icons.camera_alt,
+                                color: Colors.white, size: 16),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
                 Text(
-                  'أكمل بياناتك للبدء في تجربة سنهور أونلاين!',
+                  'اختر صورتك واسمك في سنهور أونلاين (اختيار الصورة اختياري)',
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                      fontSize: 18,
+                      fontSize: 13.5,
                       color: isDark ? Colors.white70 : Colors.black54),
                 ),
-                const SizedBox(height: 30),
+                const SizedBox(height: 22),
+
+                // ── الاسم الكامل (يبدأ فارغاً) ──────────────────
                 TextFormField(
                   controller: _nameController,
                   textInputAction: TextInputAction.next,
@@ -104,49 +247,54 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                   autofillHints: const [AutofillHints.name],
                   decoration: const InputDecoration(
                     labelText: 'الاسم الكامل',
+                    hintText: 'اكتب الاسم الذي سيظهر للناس',
                     prefixIcon: Icon(Icons.person_outline),
                     border: OutlineInputBorder(),
                   ),
-                  validator: (val) => (val == null || val.trim().isEmpty)
-                      ? 'الاسم مطلوب'
-                      : null,
+                  validator: (val) {
+                    if (val == null || val.trim().isEmpty) {
+                      return 'الاسم مطلوب';
+                    }
+                    if (val.trim().length < 2) {
+                      return 'أدخل اسماً لا يقل عن حرفين';
+                    }
+                    return null;
+                  },
                 ),
                 const SizedBox(height: 16),
+
+                // ── اسم المستخدم ────────────────────────────────
                 TextFormField(
                   controller: _usernameController,
                   textInputAction: TextInputAction.next,
                   keyboardType: TextInputType.text,
                   autocorrect: false,
+                  textDirection: TextDirection.ltr,
                   autofillHints: const [AutofillHints.newUsername],
                   decoration: const InputDecoration(
-                    labelText: 'اسم المستخدم',
+                    labelText: 'اسم المستخدم (بالإنجليزي)',
                     prefixIcon: Icon(Icons.alternate_email),
                     hintText: 'مثال: ahmed_ali',
                     helperText: 'حروف إنجليزية وأرقام وشرطة سفلية فقط.',
                     border: OutlineInputBorder(),
                   ),
                   validator: (val) {
-                    if (val == null || val.isEmpty) return 'اسم المستخدم مطلوب';
-                    if (val.length < 4) return 'اسم المستخدم: 4 أحرف على الأقل';
-                    if (!RegExp(r'^[a-zA-Z0-9_]+$').hasMatch(val)) {
+                    if (val == null || val.trim().isEmpty) {
+                      return 'اسم المستخدم مطلوب';
+                    }
+                    final clean = val.trim();
+                    if (clean.length < 4) {
+                      return 'اسم المستخدم: 4 أحرف على الأقل';
+                    }
+                    if (!RegExp(r'^[a-zA-Z0-9_]+$').hasMatch(clean)) {
                       return 'حروف إنجليزية، أرقام، وشرطة سفلية فقط';
                     }
                     return null;
                   },
                 ),
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: _referralCodeController,
-                  textInputAction: TextInputAction.done,
-                  textCapitalization: TextCapitalization.characters,
-                  decoration: const InputDecoration(
-                    labelText: 'كود الدعوة (اختياري)',
-                    hintText: 'مثال: SAN-AB12CD',
-                    prefixIcon: Icon(Icons.card_giftcard_outlined),
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 18),
+
+                // ── نوع الحساب ──────────────────────────────────
                 const Text('نوع حسابي:',
                     style:
                         TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
@@ -161,26 +309,78 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                     children: [
                       RadioListTile<String>(
                         title: const Text('مستخدم / مشتري'),
-                        subtitle: const Text('أتصفح المحلات والمنتجات.'),
+                        subtitle: const Text(
+                            'أتصفح المحلات والمنتجات (رقم الهاتف اختياري حالياً).'),
                         value: 'customer',
                       ),
                       RadioListTile<String>(
                         title: const Text('تاجر / صاحب محل'),
-                        subtitle: const Text('أريد فتح محلي وعرض منتجاتي.'),
+                        subtitle: const Text(
+                            'أريد فتح محلي وعرض منتجاتي (رقم الهاتف إجباري للتواصل).'),
                         value: 'merchant',
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 32),
+                const SizedBox(height: 14),
+
+                // ── رقم الهاتف (اختياري للمستخدم، إجباري للتاجر، بدون OTP) ──
+                TextFormField(
+                  controller: _phoneController,
+                  textInputAction: TextInputAction.next,
+                  keyboardType: TextInputType.phone,
+                  textDirection: TextDirection.ltr,
+                  autofillHints: const [AutofillHints.telephoneNumber],
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(
+                        RegExp(r'[0-9٠-٩\+\-\s]')),
+                    LengthLimitingTextInputFormatter(15),
+                  ],
+                  validator: _validatePhone,
+                  decoration: InputDecoration(
+                    labelText: isMerchant
+                        ? 'رقم الهاتف (إجباري للتجار)'
+                        : 'رقم الهاتف (اختياري حالياً)',
+                    hintText: '01xxxxxxxxx',
+                    helperText: isMerchant
+                        ? 'مطلوب للتجار بدون رسالة تأكيد حالياً.'
+                        : 'يمكنك تركه فارغاً وإضافته لاحقاً من تعديل الحساب.',
+                    prefixIcon: const Icon(Icons.phone_android),
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 16),
+
+                // ── كود الدعوة ──────────────────────────────────
+                TextFormField(
+                  controller: _referralCodeController,
+                  textInputAction: TextInputAction.done,
+                  textCapitalization: TextCapitalization.characters,
+                  decoration: const InputDecoration(
+                    labelText: 'كود الدعوة (اختياري)',
+                    hintText: 'مثال: SAN-AB12CD',
+                    prefixIcon: Icon(Icons.card_giftcard_outlined),
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 28),
+
                 SizedBox(
-                  height: 50,
+                  height: 52,
                   child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF5E35B1),
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
                     onPressed: isLoading ? null : _submitProfile,
                     child: isLoading
                         ? const CircularProgressIndicator(color: Colors.white)
-                        : const Text('حفظ ومتابعة',
-                            style: TextStyle(fontSize: 18)),
+                        : const Text('إنشاء الحساب والمتابعة',
+                            style: TextStyle(
+                                fontSize: 17, fontWeight: FontWeight.bold)),
                   ),
                 ),
               ],
@@ -209,11 +409,11 @@ class _SuccessDialogState extends State<_SuccessDialog>
   void initState() {
     super.initState();
     _ctrl = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 300));
+        vsync: this, duration: const Duration(milliseconds: 600));
     _scaleAnim = CurvedAnimation(parent: _ctrl, curve: Curves.elasticOut);
-    _fadeAnim = CurvedAnimation(parent: _ctrl, curve: Curves.easeOutCubic);
+    _fadeAnim = CurvedAnimation(parent: _ctrl, curve: Curves.easeIn);
     _ctrl.forward();
-    Future.delayed(const Duration(milliseconds: 1200), () {
+    Future.delayed(const Duration(milliseconds: 1800), () {
       if (mounted) Navigator.pop(context);
     });
   }
@@ -237,7 +437,7 @@ class _SuccessDialogState extends State<_SuccessDialog>
           child: Container(
             padding: const EdgeInsets.all(32),
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1B201E) : Colors.white,
+              color: isDark ? const Color(0xFF1E1E2E) : Colors.white,
               borderRadius: BorderRadius.circular(24),
             ),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -245,7 +445,7 @@ class _SuccessDialogState extends State<_SuccessDialog>
                 width: 80,
                 height: 80,
                 decoration: const BoxDecoration(
-                  color: Color(0xFF3D6B5E),
+                  color: Color(0xFF5E35B1),
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(Icons.check, color: Colors.white, size: 44),
@@ -257,8 +457,8 @@ class _SuccessDialogState extends State<_SuccessDialog>
                     fontSize: 22,
                     fontWeight: FontWeight.bold,
                     color: isDark
-                        ? Color(0xFF73A899)
-                        : const Color(0xFF3D6B5E)),
+                        ? const Color(0xFFB39DDB)
+                        : const Color(0xFF5E35B1)),
               ),
               const SizedBox(height: 8),
               const Text(

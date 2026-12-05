@@ -1,18 +1,17 @@
 // lib/screens/account_edit_screen.dart
 // شاشة تعديل الحساب — الاسم، اسم المستخدم، الصورة الشخصية، وكود الدعوة
 import 'dart:io';
-import 'package:material_ui/material_ui.dart';
-import '../widgets/motion/sanhour_motion_kit.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart' show FirebaseAuth;
 import 'package:image_picker/image_picker.dart';
 import '../providers/auth_provider.dart';
 import '../models/user.dart';
 import '../services/media_upload_service.dart';
 import '../services/referral_service.dart';
-import '../widgets/cached_image.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import '../utils/constants.dart';
 
 class AccountEditScreen extends StatefulWidget {
   const AccountEditScreen({super.key});
@@ -25,9 +24,11 @@ class _AccountEditScreenState extends State<AccountEditScreen> {
   final _formKey = GlobalKey<FormState>();
   final _nameCtrl = TextEditingController();
   final _usernameCtrl = TextEditingController();
+  final _phoneCtrl = TextEditingController();
 
   File? _newPhoto;
   bool _isSaving = false;
+  bool _isLinking = false;
   bool _isUploadingPhoto = false;
   double? _photoProgress;
   String _currentPhotoUrl = '';
@@ -46,6 +47,7 @@ class _AccountEditScreenState extends State<AccountEditScreen> {
   void dispose() {
     _nameCtrl.dispose();
     _usernameCtrl.dispose();
+    _phoneCtrl.dispose();
     super.dispose();
   }
 
@@ -54,6 +56,7 @@ class _AccountEditScreenState extends State<AccountEditScreen> {
     if (user == null) return;
     _nameCtrl.text = user.name;
     _usernameCtrl.text = user.username;
+    _phoneCtrl.text = user.phone;
     _currentPhotoUrl = user.profileImageUrl ?? '';
   }
 
@@ -145,17 +148,17 @@ class _AccountEditScreenState extends State<AccountEditScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 16),
         decoration: BoxDecoration(
-          color: const Color(0xFF3D6B5E).withValues(alpha: 0.08),
+          color: const Color(0xFF5E35B1).withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-              color: const Color(0xFF3D6B5E).withValues(alpha: 0.3)),
+              color: const Color(0xFF5E35B1).withValues(alpha: 0.3)),
         ),
         child: Column(children: [
-          Icon(icon, color: const Color(0xFF3D6B5E), size: 32),
+          Icon(icon, color: const Color(0xFF5E35B1), size: 32),
           const SizedBox(height: 8),
           Text(label,
               style: const TextStyle(
-                  color: Color(0xFF3D6B5E), fontWeight: FontWeight.w600)),
+                  color: Color(0xFF5E35B1), fontWeight: FontWeight.w600)),
         ]),
       ),
     );
@@ -240,7 +243,20 @@ class _AccountEditScreenState extends State<AccountEditScreen> {
             ));
             return;
           }
-
+          final existing = await FirebaseFirestore.instance
+              .collection('users')
+              .where('username', isEqualTo: rawUsername)
+              .limit(1)
+              .get();
+          if (existing.docs.isNotEmpty &&
+              existing.docs.first.id != user.id) {
+            if (!mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+              content: Text('اسم المستخدم محجوز. اختر اسماً آخر.'),
+              backgroundColor: Colors.red,
+            ));
+            return;
+          }
         } catch (_) {}
       }
     }
@@ -249,8 +265,7 @@ class _AccountEditScreenState extends State<AccountEditScreen> {
     try {
       String photoUrl = _currentPhotoUrl;
       if (_newPhoto != null) {
-        final storageUid = FirebaseAuth.instance.currentUser?.uid ?? user.id;
-        final uploaded = await _uploadPhoto(storageUid);
+        final uploaded = await _uploadPhoto(user.id);
         if (uploaded != null) photoUrl = uploaded;
       }
 
@@ -268,19 +283,26 @@ class _AccountEditScreenState extends State<AccountEditScreen> {
         }
       }
 
+      final rawPhone = _phoneCtrl.text.trim();
+      final normalizedPhone = rawPhone.isNotEmpty
+          ? AppConstants.normalizePhoneToE164(rawPhone)
+          : '';
+
       batch.update(db.collection('users').doc(user.id), {
         'name': _nameCtrl.text.trim(),
         if (rawUsername.isNotEmpty) 'username': rawUsername,
+        'phone': normalizedPhone,
         'profileImageUrl': photoUrl.isNotEmpty ? photoUrl : null,
         'updatedAt': FieldValue.serverTimestamp(),
       });
 
-      await batch.commit().timeout(const Duration(seconds: 12));
+      await batch.commit();
 
       auth.updateUserLocally(
         name: _nameCtrl.text.trim(),
         username: rawUsername.isNotEmpty ? rawUsername : user.username,
         photoUrl: photoUrl.isNotEmpty ? photoUrl : null,
+        phone: normalizedPhone,
       );
 
       if (!mounted) return;
@@ -288,7 +310,7 @@ class _AccountEditScreenState extends State<AccountEditScreen> {
         content: Text('تم حفظ التغييرات بنجاح ✅'),
         backgroundColor: Colors.green,
       ));
-      await Future.delayed(const Duration(milliseconds: 250));
+      await Future.delayed(const Duration(milliseconds: 600));
       if (!mounted) return;
       Navigator.pop(context, true);
     } catch (e) {
@@ -302,6 +324,121 @@ class _AccountEditScreenState extends State<AccountEditScreen> {
     }
   }
 
+  Future<void> _handleLinkToggle({
+    required bool isGoogle,
+    required bool isCurrentlyLinked,
+  }) async {
+    if (_isLinking) return;
+    setState(() => _isLinking = true);
+    final auth = context.read<AuthProvider>();
+    String? error;
+    if (isCurrentlyLinked) {
+      error = await auth.unlinkProvider(isGoogle ? 'google.com' : 'facebook.com');
+    } else {
+      error = isGoogle
+          ? await auth.linkGoogleAccount()
+          : await auth.linkFacebookAccount();
+    }
+    if (!mounted) return;
+    setState(() => _isLinking = false);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          error ??
+              (isCurrentlyLinked
+                  ? 'تم فك ربط ${isGoogle ? "جوجل" : "فيسبوك"} بنجاح.'
+                  : 'تم ربط حساب ${isGoogle ? "جوجل" : "فيسبوك"} بنجاح ✅'),
+        ),
+        backgroundColor: error != null ? Colors.red : Colors.green,
+      ),
+    );
+  }
+
+  Widget _buildLinkedProviderTile({
+    required bool isDark,
+    required String title,
+    required Widget icon,
+    required bool isLinked,
+    required bool canUnlink,
+    required VoidCallback onPressed,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF1E1C2E) : Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: isLinked
+              ? Colors.green.withValues(alpha: 0.45)
+              : Colors.grey.withValues(alpha: 0.3),
+        ),
+      ),
+      child: Row(
+        children: [
+          icon,
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title,
+                    style: const TextStyle(
+                        fontWeight: FontWeight.bold, fontSize: 14.5)),
+                const SizedBox(height: 2),
+                Text(
+                  isLinked ? 'مرتبط بحسابك ✅' : 'غير مرتبط — اضغط للربط',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: isLinked ? Colors.green : Colors.grey[500],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (!isLinked)
+            ElevatedButton(
+              onPressed: _isLinking ? null : onPressed,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF5E35B1),
+                foregroundColor: Colors.white,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10)),
+              ),
+              child: const Text('ربط', style: TextStyle(fontSize: 13)),
+            )
+          else if (canUnlink)
+            OutlinedButton(
+              onPressed: _isLinking ? null : onPressed,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Colors.redAccent,
+                side: const BorderSide(color: Colors.redAccent),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10)),
+              ),
+              child: const Text('فك الربط', style: TextStyle(fontSize: 12)),
+            )
+          else
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: Colors.green.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Text('أساسي',
+                  style: TextStyle(
+                      fontSize: 11,
+                      color: Colors.green,
+                      fontWeight: FontWeight.bold)),
+            ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = context.watch<AuthProvider>().user;
@@ -309,11 +446,11 @@ class _AccountEditScreenState extends State<AccountEditScreen> {
 
     return Scaffold(
       backgroundColor:
-          isDark ? const Color(0xFF121514) : const Color(0xFFF7F7F5),
+          isDark ? const Color(0xFF0E0E1A) : const Color(0xFFF8F7FF),
       appBar: AppBar(
         title: const Text('تعديل الحساب',
             style: TextStyle(fontWeight: FontWeight.bold)),
-        backgroundColor: const Color(0xFF3D6B5E),
+        backgroundColor: const Color(0xFF5E35B1),
         foregroundColor: Colors.white,
         centerTitle: true,
         actions: [
@@ -346,7 +483,7 @@ class _AccountEditScreenState extends State<AccountEditScreen> {
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         border: Border.all(
-                            color: Color(0xFF3D6B5E), width: 3),
+                            color: const Color(0xFF5E35B1), width: 3),
                       ),
                       child: ClipOval(
                         child: Stack(
@@ -355,10 +492,11 @@ class _AccountEditScreenState extends State<AccountEditScreen> {
                             _newPhoto != null
                                 ? Image.file(_newPhoto!, fit: BoxFit.cover)
                                 : _currentPhotoUrl.isNotEmpty
-                                    ? CachedImage(
-                                        imageUrl: _currentPhotoUrl,
+                                    ? Image.network(
+                                        _currentPhotoUrl,
                                         fit: BoxFit.cover,
-                                        errorWidget: _avatar(user),
+                                        errorBuilder: (_, __, ___) =>
+                                            _avatar(user),
                                       )
                                     : _avatar(user),
                             if (_photoProgress != null &&
@@ -384,7 +522,7 @@ class _AccountEditScreenState extends State<AccountEditScreen> {
                                         '${((_photoProgress ?? 0) * 100).round()}%',
                                         style: const TextStyle(
                                             color: Colors.white,
-                                            fontSize: 11.5,
+                                            fontSize: 10,
                                             fontWeight: FontWeight.bold),
                                       ),
                                     ],
@@ -404,7 +542,7 @@ class _AccountEditScreenState extends State<AccountEditScreen> {
                       child: Container(
                         padding: const EdgeInsets.all(6),
                         decoration: const BoxDecoration(
-                            color: Color(0xFF3D6B5E), shape: BoxShape.circle),
+                            color: Color(0xFF5E35B1), shape: BoxShape.circle),
                         child: _isUploadingPhoto
                             ? const SizedBox(
                                 width: 16,
@@ -454,39 +592,80 @@ class _AccountEditScreenState extends State<AccountEditScreen> {
 
             const SizedBox(height: 20),
 
-            _fieldLabel('رقم الهاتف'),
+            _fieldLabel(user?.userType == 'merchant'
+                ? 'رقم الهاتف (إجباري للتجار)'
+                : 'رقم الهاتف (اختياري حالياً)'),
             const SizedBox(height: 8),
-            Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF232927) : Colors.grey[100],
-                borderRadius: BorderRadius.circular(10),
-                border:
-                    Border.all(color: Colors.grey.withValues(alpha: 0.3)),
+            TextFormField(
+              controller: _phoneCtrl,
+              keyboardType: TextInputType.phone,
+              textDirection: TextDirection.ltr,
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(r'[0-9٠-٩\+\-\s]')),
+                LengthLimitingTextInputFormatter(15),
+              ],
+              decoration: const InputDecoration(
+                hintText: '01xxxxxxxxx',
+                prefixIcon: Icon(Icons.phone_android),
               ),
-              child: Row(children: [
-                Icon(Icons.phone, color: Colors.grey[500], size: 20),
-                const SizedBox(width: 12),
-                Text(user?.phone ?? '—',
-                    style:
-                        TextStyle(color: Colors.grey[600], fontSize: 15),
-                    textDirection: TextDirection.ltr),
-                const Spacer(),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                      color: Colors.grey.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(6)),
-                  child: const Text('للقراءة فقط',
-                      style: TextStyle(fontSize: 11.5, color: Colors.grey)),
-                ),
-              ]),
+              validator: (v) {
+                final raw = (v ?? '').trim();
+                if (user?.userType == 'merchant' && raw.isEmpty) {
+                  return 'رقم الهاتف إجباري للتجار';
+                }
+                if (raw.isEmpty) return null;
+                final normalized = AppConstants.normalizePhoneToLocal(raw);
+                if (!RegExp(r'^01[0-9]{9}$').hasMatch(normalized)) {
+                  return 'أدخل رقم هاتف مصري صحيح (11 رقم يبدأ بـ 01)';
+                }
+                return null;
+              },
             ),
             const SizedBox(height: 4),
-            Text('لتغيير رقم الهاتف، تواصل مع الدعم الفني',
+            Text('بدون رسالة تأكيد حالياً — يُستخدم للتواصل عند الحاجة',
                 style: TextStyle(fontSize: 11, color: Colors.grey[500])),
+
+            // ── ربط الحساب بجوجل وفيسبوك معاً ─────────────────────────
+            const SizedBox(height: 24),
+            _fieldLabel('الحسابات المرتبطة (جوجل وفيسبوك)'),
+            const SizedBox(height: 4),
+            Text(
+              'يمكنك ربط حسابك بجوجل وفيسبوك معاً لتسجيل الدخول بأي منهما لاحقاً.',
+              style: TextStyle(fontSize: 11.5, color: Colors.grey[500]),
+            ),
+            const SizedBox(height: 10),
+            Builder(builder: (ctx) {
+              final authWatch = ctx.watch<AuthProvider>();
+              return Column(
+                children: [
+                  _buildLinkedProviderTile(
+                    isDark: isDark,
+                    title: 'حساب جوجل (Google)',
+                    icon: const FaIcon(FontAwesomeIcons.google,
+                        color: Color(0xFFDB4437), size: 22),
+                    isLinked: authWatch.isGoogleLinked,
+                    canUnlink: authWatch.canUnlinkProvider,
+                    onPressed: () => _handleLinkToggle(
+                      isGoogle: true,
+                      isCurrentlyLinked: authWatch.isGoogleLinked,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  _buildLinkedProviderTile(
+                    isDark: isDark,
+                    title: 'حساب فيسبوك (Facebook)',
+                    icon: const FaIcon(FontAwesomeIcons.facebook,
+                        color: Color(0xFF1877F2), size: 22),
+                    isLinked: authWatch.isFacebookLinked,
+                    canUnlink: authWatch.canUnlinkProvider,
+                    onPressed: () => _handleLinkToggle(
+                      isGoogle: false,
+                      isCurrentlyLinked: authWatch.isFacebookLinked,
+                    ),
+                  ),
+                ],
+              );
+            }),
 
             // ── بطاقة كود الدعوة الخاص بالمستخدم ───────────────────────
             if (user != null && _referralCode.isNotEmpty) ...[
@@ -496,14 +675,14 @@ class _AccountEditScreenState extends State<AccountEditScreen> {
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF3D6B5E).withValues(alpha: 0.08),
+                  color: const Color(0xFF5E35B1).withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                      color: const Color(0xFF3D6B5E).withValues(alpha: 0.25)),
+                      color: const Color(0xFF5E35B1).withValues(alpha: 0.25)),
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.card_giftcard, color: Color(0xFF3D6B5E)),
+                    const Icon(Icons.card_giftcard, color: Color(0xFF5E35B1)),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
@@ -515,7 +694,7 @@ class _AccountEditScreenState extends State<AccountEditScreen> {
                               fontWeight: FontWeight.bold,
                               fontSize: 16,
                               letterSpacing: 1.2,
-                              color: Color(0xFF3D6B5E),
+                              color: Color(0xFF5E35B1),
                             ),
                           ),
                           const SizedBox(height: 2),
@@ -530,7 +709,7 @@ class _AccountEditScreenState extends State<AccountEditScreen> {
                     IconButton(
                       tooltip: 'نسخ الكود',
                       icon: const Icon(Icons.copy,
-                          size: 20, color: Color(0xFF3D6B5E)),
+                          size: 20, color: Color(0xFF5E35B1)),
                       onPressed: () {
                         Clipboard.setData(ClipboardData(text: _referralCode));
                         ScaffoldMessenger.of(context).showSnackBar(
@@ -551,13 +730,27 @@ class _AccountEditScreenState extends State<AccountEditScreen> {
 
             const SizedBox(height: 40),
 
-            DynamicButton(
-              state: _isSaving
-                  ? DynamicButtonState.loading
-                  : DynamicButtonState.idle,
-              idleLabel: 'حفظ التغييرات',
-              loadingLabel: 'جاري الحفظ...',
-              onPressed: _save,
+            SizedBox(
+              width: double.infinity,
+              height: 50,
+              child: ElevatedButton(
+                onPressed: _isSaving ? null : _save,
+                style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF5E35B1),
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12)),
+                    elevation: 0),
+                child: _isSaving
+                    ? const SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(
+                            color: Colors.white, strokeWidth: 2))
+                    : const Text('حفظ التغييرات',
+                        style: TextStyle(
+                            fontSize: 16, fontWeight: FontWeight.bold)),
+              ),
             ),
             const SizedBox(height: 24),
           ],
@@ -568,7 +761,7 @@ class _AccountEditScreenState extends State<AccountEditScreen> {
 
   Widget _avatar(AppUser? user) {
     return Container(
-      color: const Color(0xFF3D6B5E),
+      color: const Color(0xFF5E35B1),
       child: Center(
         child: Text(
           user?.name.isNotEmpty == true
@@ -587,5 +780,5 @@ class _AccountEditScreenState extends State<AccountEditScreen> {
       style: const TextStyle(
           fontSize: 14,
           fontWeight: FontWeight.w600,
-          color: Color(0xFF3D6B5E)));
+          color: Color(0xFF5E35B1)));
 }

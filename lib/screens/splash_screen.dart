@@ -1,8 +1,7 @@
 // lib/screens/splash_screen.dart
 import 'dart:async';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -21,7 +20,6 @@ import '../screens/login_screen.dart';
 import '../widgets/cached_image.dart';
 import '../services/api_service.dart';
 import '../widgets/force_update_dialog.dart';
-import '../widgets/motion/sanhour_motion_kit.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -37,12 +35,6 @@ class _SplashScreenState extends State<SplashScreen> {
   }
 
   Future<void> _startStartupSequence() async {
-    if (kIsWeb) {
-      await Future.delayed(const Duration(milliseconds: 600));
-      if (!mounted) return;
-      _replaceSelfNamed('/home');
-      return;
-    }
     final auth = Provider.of<AuthProvider>(context, listen: false);
     final shopsProvider = Provider.of<ShopsProvider>(context, listen: false);
 
@@ -98,7 +90,9 @@ class _SplashScreenState extends State<SplashScreen> {
       return;
     }
 
-    if (auth.isLoggedIn || auth.isGuest) {
+    if (auth.needsProfileSetup) {
+      _replaceSelfNamed('/complete_profile');
+    } else if (auth.isLoggedIn || auth.isGuest) {
       _replaceSelfNamed('/home');
     } else {
       _replaceSelfNamed('/login');
@@ -186,7 +180,7 @@ class _SplashScreenState extends State<SplashScreen> {
               )),
               if (ad.text.isNotEmpty)
                 Padding(
-                    padding: const EdgeInsetsDirectional.fromSTEB(16, 10, 16, 0),
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
                     child: Text(ad.text,
                         textAlign: TextAlign.center,
                         style: const TextStyle(
@@ -198,7 +192,7 @@ class _SplashScreenState extends State<SplashScreen> {
                   height: 48,
                   child: ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF3D6B5E),
+                      backgroundColor: const Color(0xFF5E35B1),
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10)),
                     ),
@@ -320,7 +314,7 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF1A332C),
+      backgroundColor: const Color(0xFF2A136E),
       body: Stack(
         fit: StackFit.expand,
         children: [
@@ -335,7 +329,7 @@ class _SplashScreenState extends State<SplashScreen> {
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: [Color(0xFF3D6B5E), Color(0xFF1A332C)],
+                  colors: [Color(0xFF4527A0), Color(0xFF2A136E)],
                 ),
               ),
             ),
@@ -343,11 +337,15 @@ class _SplashScreenState extends State<SplashScreen> {
           const Positioned(
             left: 0,
             right: 0,
-            bottom: 40,
+            bottom: 44,
             child: Center(
-              child: LogoTraceLoader(
-                size: 46,
-                color: Color(0xFFE0A865),
+              child: SizedBox(
+                width: 30,
+                height: 30,
+                child: CircularProgressIndicator(
+                  valueColor: AlwaysStoppedAnimation<Color>(Color(0xFFFFC72C)),
+                  strokeWidth: 2.8,
+                ),
               ),
             ),
           ),

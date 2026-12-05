@@ -18,6 +18,7 @@ enum AuthStatus {
   uninitialized,
   authenticated,
   authenticating,
+  needsProfileSetup,
   unauthenticated,
   guest
 }
@@ -34,8 +35,31 @@ class AuthProvider with ChangeNotifier {
 
   AuthStatus get status => _status;
   AppUser? get user => _user;
+  static const String _ownerAdminEmail = 'osa822630@gmail.com';
+
   bool get isLoggedIn => _status == AuthStatus.authenticated;
   bool get isGuest => _status == AuthStatus.guest;
+  bool get needsProfileSetup => _status == AuthStatus.needsProfileSetup;
+
+  /// يتحقق من أن المستخدم الحالي هو مالك التطبيق المعتمد (بريد موثّق عبر Firebase Auth)
+  /// ملاحظة أمنية: الحماية الحقيقية مفروضة أيضاً على الخادم في firestore.rules
+  /// عبر التحقق من request.auth.token.email == 'osa822630@gmail.com' && email_verified == true.
+  bool _isVerifiedOwnerAdmin(auth.User? fbUser) {
+    if (fbUser == null) return false;
+    final email = (fbUser.email ?? '').trim().toLowerCase();
+    return email == _ownerAdminEmail && fbUser.emailVerified;
+  }
+
+  /// قائمة مزودي الدخول المرتبطين حالياً (مثل google.com و facebook.com)
+  List<String> get linkedProviderIds {
+    final u = _auth.currentUser;
+    if (u == null) return const [];
+    return u.providerData.map((p) => p.providerId).toSet().toList();
+  }
+
+  bool get isGoogleLinked => linkedProviderIds.contains('google.com');
+  bool get isFacebookLinked => linkedProviderIds.contains('facebook.com');
+  bool get canUnlinkProvider => linkedProviderIds.length > 1;
 
   UserRole get userRole {
     if (isGuest || _user == null) return UserRole.guest;
@@ -146,6 +170,9 @@ class AuthProvider with ChangeNotifier {
           .get()
           .timeout(const Duration(seconds: 10),
               onTimeout: () => throw TimeoutException('انتهت مهلة الاتصال'));
+      final fbUser = _auth.currentUser;
+      final isOwnerAdmin = _isVerifiedOwnerAdmin(fbUser);
+
       if (doc.exists) {
         final data = Map<String, dynamic>.from(doc.data()!);
         if (data['isDeleted'] == true) {
@@ -155,12 +182,21 @@ class AuthProvider with ChangeNotifier {
           _status = AuthStatus.unauthenticated;
         } else {
           data['id'] = doc.id;
+          if (isOwnerAdmin &&
+              data['userType'] != 'super_admin' &&
+              data['userType'] != 'admin') {
+            data['userType'] = 'super_admin';
+            unawaited(_firestore
+                .collection('users')
+                .doc(uid)
+                .set({'userType': 'super_admin'}, SetOptions(merge: true)));
+          }
           _user = AppUser.fromMap(data);
           _status = AuthStatus.authenticated;
           _onLoginSuccess();
         }
       } else {
-        final email = _auth.currentUser?.email ?? '';
+        final email = fbUser?.email ?? '';
         if (email == 'u201008908728@users.sanhour.online' ||
             email == '+201008908728@users.sanhour.online') {
           _user = AppUser(
@@ -173,6 +209,10 @@ class AuthProvider with ChangeNotifier {
           );
           _status = AuthStatus.authenticated;
           _onLoginSuccess();
+        } else if (fbUser != null && !fbUser.isAnonymous) {
+          // حساب جوجل أو فيسبوك جديد لم يُكمل بياناته بعد — ننتظر إدخال الاسم والصورة يدوياً
+          _user = null;
+          _status = AuthStatus.needsProfileSetup;
         } else {
           _status = AuthStatus.unauthenticated;
         }
@@ -241,10 +281,19 @@ class AuthProvider with ChangeNotifier {
     }
   }
 
-  void updateUserLocally({String? name, String? username, String? photoUrl}) {
+  void updateUserLocally({
+    String? name,
+    String? username,
+    String? photoUrl,
+    String? phone,
+  }) {
     if (_user == null) return;
     _user = _user!.copyWith(
-        name: name, username: username, profileImageUrl: photoUrl);
+      name: name,
+      username: username,
+      profileImageUrl: photoUrl,
+      phone: phone,
+    );
     notifyListeners();
   }
 
@@ -279,6 +328,211 @@ class AuthProvider with ChangeNotifier {
     if (localPhone == '01008908728') return 'admin';
     if (localPhone == '01234567890') return 'merchant_demo';
     return 'user_demo';
+  }
+
+  // ════════════════════════════════════════════════════════════════════
+  // تسجيل الدخول وربط الحسابات عبر Google و Facebook (Web + Mobile)
+  // لا يتم نسخ الاسم أو الصورة من جوجل/فيسبوك — المستخدم يدخلهما بنفسه في CompleteProfileScreen
+  // ════════════════════════════════════════════════════════════════════
+
+  auth.GoogleAuthProvider _buildGoogleProvider() {
+    final provider = auth.GoogleAuthProvider();
+    provider.setCustomParameters({'prompt': 'select_account'});
+    return provider;
+  }
+
+  auth.FacebookAuthProvider _buildFacebookProvider() {
+    final provider = auth.FacebookAuthProvider();
+    provider.addScope('email');
+    provider.addScope('public_profile');
+    return provider;
+  }
+
+  /// تسجيل الدخول عبر جوجل — يعيد null عند النجاح (تحقق من needsProfileSetup لمعرفة هل هو حساب جديد)
+  Future<String?> signInWithGoogle() => _signInWithOAuth(_buildGoogleProvider(), 'جوجل');
+
+  /// تسجيل الدخول عبر فيسبوك — يعيد null عند النجاح (تحقق من needsProfileSetup لمعرفة هل هو حساب جديد)
+  Future<String?> signInWithFacebook() => _signInWithOAuth(_buildFacebookProvider(), 'فيسبوك');
+
+  Future<String?> _signInWithOAuth(auth.AuthProvider provider, String providerLabel) async {
+    _status = AuthStatus.authenticating;
+    notifyListeners();
+
+    try {
+      if (_auth.currentUser != null && _auth.currentUser!.isAnonymous) {
+        await _unbindMockSession();
+        await _auth.signOut();
+      }
+
+      final auth.UserCredential credential = kIsWeb
+          ? await _auth.signInWithPopup(provider)
+          : await _auth.signInWithProvider(provider);
+
+      final fbUser = credential.user;
+      if (fbUser == null) {
+        _status = AuthStatus.unauthenticated;
+        notifyListeners();
+        return 'تعذّر إتمام تسجيل الدخول عبر $providerLabel.';
+      }
+
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('is_guest', false);
+
+      final doc = await _firestore
+          .collection('users')
+          .doc(fbUser.uid)
+          .get()
+          .timeout(const Duration(seconds: 10));
+
+      if (doc.exists && doc.data() != null) {
+        final data = Map<String, dynamic>.from(doc.data()!);
+        if (data['isSuspended'] == true) {
+          await _auth.signOut();
+          _status = AuthStatus.unauthenticated;
+          notifyListeners();
+          return 'تم تعليق حسابك. تواصل مع الإدارة.';
+        }
+        if (data['isDeleted'] == true) {
+          await _auth.signOut();
+          _status = AuthStatus.unauthenticated;
+          notifyListeners();
+          return 'هذا الحساب محذوف.';
+        }
+
+        data['id'] = doc.id;
+        if (_isVerifiedOwnerAdmin(fbUser) &&
+            data['userType'] != 'super_admin' &&
+            data['userType'] != 'admin') {
+          data['userType'] = 'super_admin';
+          await _firestore
+              .collection('users')
+              .doc(fbUser.uid)
+              .set({'userType': 'super_admin'}, SetOptions(merge: true));
+        }
+
+        _user = AppUser.fromMap(data);
+        await prefs.setString('user_id', _user!.id);
+        _status = AuthStatus.authenticated;
+        _onLoginSuccess();
+        notifyListeners();
+        return null;
+      }
+
+      // حساب جديد: لا نأخذ الاسم أو الصورة من جوجل/فيسبوك، نوجّهه لإدخال بياناته بنفسه
+      _user = null;
+      _status = AuthStatus.needsProfileSetup;
+      notifyListeners();
+      return null;
+    } on auth.FirebaseAuthException catch (e) {
+      debugPrint('OAuth sign-in error ($providerLabel): ${e.code} - ${e.message}');
+      _status = AuthStatus.unauthenticated;
+      notifyListeners();
+      return _mapOAuthError(e, providerLabel);
+    } catch (e) {
+      debugPrint('OAuth sign-in unexpected error ($providerLabel): $e');
+      _status = AuthStatus.unauthenticated;
+      notifyListeners();
+      return 'حدث خطأ أثناء الدخول عبر $providerLabel. حاول مجدداً.';
+    }
+  }
+
+  /// ربط حساب جوجل بالحساب الحالي من داخل إعدادات الحساب
+  Future<String?> linkGoogleAccount() =>
+      _linkWithOAuth(_buildGoogleProvider(), 'google.com', 'جوجل');
+
+  /// ربط حساب فيسبوك بالحساب الحالي من داخل إعدادات الحساب
+  Future<String?> linkFacebookAccount() =>
+      _linkWithOAuth(_buildFacebookProvider(), 'facebook.com', 'فيسبوك');
+
+  Future<String?> _linkWithOAuth(
+    auth.AuthProvider provider,
+    String providerId,
+    String providerLabel,
+  ) async {
+    final currentUser = _auth.currentUser;
+    if (currentUser == null || currentUser.isAnonymous) {
+      return 'يجب تسجيل الدخول أولاً لربط الحسابات.';
+    }
+    if (linkedProviderIds.contains(providerId)) {
+      return 'حساب $providerLabel مرتبط بالفعل.';
+    }
+
+    try {
+      if (kIsWeb) {
+        await currentUser.linkWithPopup(provider);
+      } else {
+        await currentUser.linkWithProvider(provider);
+      }
+      await currentUser.reload();
+
+      // لو ربط المالك حساب جوجل الرسمي osa822630@gmail.com لاحقاً، نفعّل صلاحية الأدمن فوراً
+      final refreshed = _auth.currentUser;
+      if (_isVerifiedOwnerAdmin(refreshed) && _user != null) {
+        await _firestore
+            .collection('users')
+            .doc(refreshed!.uid)
+            .set({'userType': 'super_admin'}, SetOptions(merge: true));
+        _user = _user!.copyWith(userType: 'super_admin');
+      }
+
+      notifyListeners();
+      return null;
+    } on auth.FirebaseAuthException catch (e) {
+      debugPrint('OAuth link error ($providerLabel): ${e.code} - ${e.message}');
+      return _mapOAuthError(e, providerLabel, isLinking: true);
+    } catch (e) {
+      debugPrint('OAuth link unexpected error ($providerLabel): $e');
+      return 'تعذّر ربط حساب $providerLabel. حاول مجدداً.';
+    }
+  }
+
+  /// فك ربط مزوّد دخول (يُسمح فقط إذا كان لدى الحساب أكثر من طريقة دخول)
+  Future<String?> unlinkProvider(String providerId) async {
+    final currentUser = _auth.currentUser;
+    if (currentUser == null || currentUser.isAnonymous) {
+      return 'يجب تسجيل الدخول أولاً.';
+    }
+    if (!canUnlinkProvider) {
+      return 'لا يمكن فك ربط طريقة الدخول الوحيدة في حسابك.';
+    }
+    try {
+      await currentUser.unlink(providerId);
+      await currentUser.reload();
+      notifyListeners();
+      return null;
+    } on auth.FirebaseAuthException catch (e) {
+      return 'تعذّر فك الربط (${e.code}).';
+    } catch (_) {
+      return 'تعذّر فك الربط. حاول مجدداً.';
+    }
+  }
+
+  String _mapOAuthError(
+    auth.FirebaseAuthException e,
+    String providerLabel, {
+    bool isLinking = false,
+  }) {
+    switch (e.code) {
+      case 'popup-closed-by-user':
+      case 'cancelled-popup-request':
+      case 'web-context-canceled':
+      case 'canceled':
+        return 'تم إلغاء عملية ${isLinking ? "الربط" : "الدخول"} عبر $providerLabel.';
+      case 'popup-blocked':
+        return 'المتصفح منع النافذة المنبثقة. اسمح بالنوافذ المنبثقة وحاول مجدداً.';
+      case 'account-exists-with-different-credential':
+        return 'هذا البريد مسجّل بالفعل بطريقة دخول أخرى. سجّل دخولك بها أولاً ثم اربط $providerLabel من صفحة تعديل الحساب.';
+      case 'credential-already-in-use':
+        return 'حساب $providerLabel هذا مرتبط بالفعل بحساب آخر في التطبيق.';
+      case 'provider-already-linked':
+        return 'حساب $providerLabel مرتبط بالفعل بحسابك.';
+      case 'operation-not-allowed':
+        return 'تسجيل الدخول عبر $providerLabel غير مفعّل حالياً في إعدادات Firebase.';
+      case 'network-request-failed':
+        return 'تعذّر الاتصال بالإنترنت. تحقق من اتصالك.';
+      default:
+        return 'تعذّر ${isLinking ? "ربط" : "الدخول عبر"} $providerLabel (${e.code}).';
+    }
   }
 
   Future<String?> loginWithPhoneAndPassword(
@@ -624,12 +878,21 @@ class AuthProvider with ChangeNotifier {
     String name,
     String username,
     String userType, {
+    String? phone,
+    String? photoUrl,
     String? referralCode,
   }) async {
     const allowedTypes = ['customer', 'merchant'];
     if (!allowedTypes.contains(userType)) {
       return 'نوع المستخدم غير مسموح به.';
     }
+
+    final rawPhone = (phone ?? '').trim();
+    if (userType == 'merchant' && rawPhone.isEmpty) {
+      return 'رقم الهاتف مطلوب لحسابات التجار.';
+    }
+    final normalizedPhone =
+        rawPhone.isNotEmpty ? _normalizePhone(rawPhone) : '';
 
     _status = AuthStatus.authenticating;
     notifyListeners();
@@ -642,27 +905,36 @@ class AuthProvider with ChangeNotifier {
     }
 
     final cleanUsername = username.trim().toLowerCase();
+    final isOwnerAdmin = _isVerifiedOwnerAdmin(currentUser);
 
     try {
       if (await checkUsernameExists(cleanUsername)) {
-        _status = AuthStatus.unauthenticated;
+        _status = AuthStatus.needsProfileSetup;
         notifyListeners();
         return 'اسم المستخدم مستخدم مسبقاً.';
       }
 
+      // لا نستخدم currentUser.displayName أو currentUser.photoURL أبداً
+      // الاسم والصورة يُدخلان يدوياً من المستخدم فقط
+      final persistedRole = isOwnerAdmin ? 'super_admin' : 'customer';
       final newUser = AppUser(
         id: currentUser.uid,
         name: name.trim(),
         username: cleanUsername,
         email: currentUser.email ?? '',
-        phone: currentUser.phoneNumber ?? '',
-        userType: 'customer',
-        businessType: userType == 'merchant' ? 'pending_merchant' : null,
+        phone: normalizedPhone,
+        profileImageUrl:
+            (photoUrl != null && photoUrl.trim().isNotEmpty) ? photoUrl.trim() : null,
+        userType: persistedRole,
+        businessType: (!isOwnerAdmin && userType == 'merchant')
+            ? 'pending_merchant'
+            : null,
       );
 
       final batch = _firestore.batch();
       batch.set(_firestore.collection('users').doc(newUser.id), {
         ...newUser.toMap(),
+        'id': newUser.id,
         'createdAt': FieldValue.serverTimestamp(),
         'isSuspended': false,
         'isDeleted': false,
@@ -680,7 +952,7 @@ class AuthProvider with ChangeNotifier {
         ));
       }
 
-      _user = newUser.copyWith(userType: userType);
+      _user = isOwnerAdmin ? newUser : newUser.copyWith(userType: userType);
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool('is_guest', false);
       await prefs.setString('user_id', newUser.id);
@@ -690,7 +962,7 @@ class AuthProvider with ChangeNotifier {
       return null;
     } on auth.FirebaseAuthException catch (e) {
       debugPrint('Registration FirebaseAuth error: ${e.code}');
-      _status = AuthStatus.unauthenticated;
+      _status = AuthStatus.needsProfileSetup;
       notifyListeners();
       switch (e.code) {
         case 'permission-denied':
@@ -698,13 +970,13 @@ class AuthProvider with ChangeNotifier {
         case 'unavailable':
           return 'لا يوجد اتصال بالإنترنت. حاول لاحقاً.';
         case 'already-exists':
-          return 'هذا الرقم مسجّل بالفعل.';
+          return 'هذا الحساب مسجّل بالفعل.';
         default:
           return 'حدث خطأ غير متوقع، حاول مجدداً.';
       }
     } catch (e) {
       debugPrint('Registration error: $e');
-      _status = AuthStatus.unauthenticated;
+      _status = AuthStatus.needsProfileSetup;
       notifyListeners();
       return 'حدث خطأ غير متوقع، حاول مجدداً.';
     }
