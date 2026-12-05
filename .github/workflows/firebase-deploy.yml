@@ -1,4 +1,4 @@
-name: Deploy Firebase Rules & Functions
+name: Deploy Firestore Rules & Indexes
 
 on:
   push:
@@ -8,16 +8,14 @@ on:
     paths:
       - 'firestore.rules'
       - 'firestore.indexes.json'
-      - 'storage.rules'
-      - 'functions/**'
       - 'firebase.json'
       - '.github/workflows/firebase-deploy.yml'
   workflow_dispatch:
     inputs:
       deploy_targets:
-        description: 'Targets to deploy (e.g. firestore:rules,firestore:indexes,storage,functions)'
+        description: 'Targets to deploy (e.g. firestore:rules,firestore:indexes)'
         required: false
-        default: 'firestore:rules,firestore:indexes,storage,functions'
+        default: 'firestore:rules,firestore:indexes'
 
 permissions:
   contents: read
@@ -25,7 +23,7 @@ permissions:
 
 jobs:
   firebase-deploy:
-    name: Deploy Firestore Rules, Storage Rules & Cloud Functions
+    name: Deploy Firestore Rules & Indexes
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -36,13 +34,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '20'
-
-      - name: Install Cloud Functions dependencies
-        run: |
-          if [ -d "functions" ]; then
-            cd functions
-            npm install
-          fi
 
       - name: Install Firebase CLI
         run: npm install -g firebase-tools
@@ -56,7 +47,7 @@ jobs:
           set -e
           TARGETS="${{ github.event.inputs.deploy_targets }}"
           if [ -z "$TARGETS" ]; then
-            TARGETS="firestore:rules,firestore:indexes,storage,functions"
+            TARGETS="firestore:rules,firestore:indexes"
           fi
           if [ -n "$FIREBASE_SERVICE_ACCOUNT" ]; then
             echo "$FIREBASE_SERVICE_ACCOUNT" > /tmp/gcp-sa.json
