@@ -90,10 +90,10 @@ class DatabaseSeeder {
   // ─────────────────────────────────────────────────────────────────────────
   static Future<void> seedAll({
     ProgressCallback? onProgress,
+    bool allowSuperAdmin = false,
   }) async {
-    // ✅ إصلاح مشكلة #5: تتجاوز الـ seeder تلقائياً إلا في وضع الاختبار
-    // (Debug عادي أو --dart-define=ENABLE_MOCK_MODE=true صراحةً)
-    if (!BuildFlags.mockModeEnabled) {
+    // ✅ إصلاح مشكلة #5: تتجاوز الـ seeder تلقائياً إلا في وضع الاختبار أو للسوبر أدمن صراحةً
+    if (!BuildFlags.mockModeEnabled && !allowSuperAdmin) {
       developer.log('DatabaseSeeder: skipped (mock mode disabled)',
           name: 'DatabaseSeeder');
       return;
@@ -180,8 +180,8 @@ class DatabaseSeeder {
   ///
   /// عملية مدمّرة ونهائية → محمية بنفس شرط الـ seeder (BuildFlags.mockModeEnabled).
   /// بترمي [SeederException] برسالة جاهزة للعرض عند الفشل.
-  static Future<void> cleanDatabase() async {
-    if (!BuildFlags.mockModeEnabled) {
+  static Future<void> cleanDatabase({bool allowSuperAdmin = false}) async {
+    if (!BuildFlags.mockModeEnabled && !allowSuperAdmin) {
       developer.log(
           'DatabaseSeeder.cleanDatabase: blocked (mock mode disabled)',
           name: 'DatabaseSeeder');
