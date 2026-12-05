@@ -41,24 +41,8 @@ service cloud.firestore {
     function isBootstrapSuperAdmin() {
       return hasSessionIdentity()
         && 'email' in request.auth.token
-        && (
-          (request.auth.token.email == 'osa822630@gmail.com'
-            && request.auth.token.email_verified == true)
-          || request.auth.token.email in [
-            'u201008908728@users.sanhour.online',
-            '+201008908728@users.sanhour.online',
-            'admin@sanhour.com'
-          ]
-        );
-    }
-
-    function isBootstrapTestMerchant() {
-      return hasSessionIdentity()
-        && 'email' in request.auth.token
-        && request.auth.token.email in [
-          'u201234567890@users.sanhour.online',
-          '+201234567890@users.sanhour.online'
-        ];
+        && request.auth.token.email == 'osa822630@gmail.com'
+        && request.auth.token.email_verified == true;
     }
 
     function effectiveUserType() {
@@ -68,7 +52,7 @@ service cloud.firestore {
             ? tokenRole()
             : (userDocExists()
                 ? getUserData().get('userType', 'customer')
-                : (isBootstrapTestMerchant() ? 'merchant' : '')));
+                : ''));
     }
 
     function isSuperAdmin() {
@@ -217,8 +201,7 @@ service cloud.firestore {
         && request.resource.data.get('referralCount', 0) == 0
         && request.resource.data.get('referralBonusDaysEarned', 0) == 0
         && !request.resource.data.keys().hasAny(['linkedShopId', 'moderatorPermissions', 'featuredUntil', 'referredBy']))
-        || isAdmin()
-        || (isOwner(userId) && isBootstrapTestMerchant() && request.resource.data.get('userType', 'merchant') in ['customer', 'merchant']);
+        || isAdmin();
 
       // ✅ P0-1 & P0-6 Fix: منع المستخدم من تعديل userType أو shopRole أو linkedShopId أو أرقام الإحالة أو الصلاحيات
       allow update: if (isOwner(userId)

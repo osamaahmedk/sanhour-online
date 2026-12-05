@@ -105,13 +105,9 @@ class AuthProvider with ChangeNotifier {
 
     final userId = prefs.getString('user_id');
     if (userId != null && userId.contains('_mock_')) {
-      if (userId.contains('8728')) {
-        await _handleMockLogin('01008908728', 'admin123');
-      } else if (userId.contains('7890')) {
-        await _handleMockLogin('01234567890', 'merchant123');
-      } else {
-        await _handleMockLogin('01112223334', 'user123');
-      }
+      await prefs.remove('user_id');
+      _status = AuthStatus.unauthenticated;
+      notifyListeners();
       return;
     }
     if (userId != null && BuildFlags.mockModeEnabled) {
@@ -196,20 +192,7 @@ class AuthProvider with ChangeNotifier {
           _onLoginSuccess();
         }
       } else {
-        final email = fbUser?.email ?? '';
-        if (email == 'u201008908728@users.sanhour.online' ||
-            email == '+201008908728@users.sanhour.online') {
-          _user = AppUser(
-            id: uid,
-            name: 'مدير النظام',
-            username: 'admin',
-            email: email,
-            phone: '+201008908728',
-            userType: 'super_admin',
-          );
-          _status = AuthStatus.authenticated;
-          _onLoginSuccess();
-        } else if (fbUser != null && !fbUser.isAnonymous) {
+        if (fbUser != null && !fbUser.isAnonymous) {
           // حساب جوجل أو فيسبوك جديد لم يُكمل بياناته بعد — ننتظر إدخال الاسم والصورة يدوياً
           _user = null;
           _status = AuthStatus.needsProfileSetup;
@@ -303,31 +286,6 @@ class AuthProvider with ChangeNotifier {
   static String _phoneToAuthEmail(String normalizedPhone) {
     final digits = normalizedPhone.replaceAll(RegExp(r'[^0-9]'), '');
     return 'u$digits@users.sanhour.online';
-  }
-
-  bool _isMockCredentials(String phone, String password) {
-    final local = AppConstants.normalizePhoneToLocal(phone);
-    return (local == '01008908728' && password == 'admin123') ||
-        (local == '01234567890' && password == 'merchant123') ||
-        (local == '01112223334' && password == 'user123');
-  }
-
-  String _bootstrapUserTypeForPhone(String localPhone) {
-    if (localPhone == '01008908728') return 'super_admin';
-    if (localPhone == '01234567890') return 'merchant';
-    return 'customer';
-  }
-
-  String _bootstrapNameForPhone(String localPhone) {
-    if (localPhone == '01008908728') return 'مدير النظام';
-    if (localPhone == '01234567890') return 'حساب تاجر تجريبي';
-    return 'مستخدم تجريبي';
-  }
-
-  String _bootstrapUsernameForPhone(String localPhone) {
-    if (localPhone == '01008908728') return 'admin';
-    if (localPhone == '01234567890') return 'merchant_demo';
-    return 'user_demo';
   }
 
   // ════════════════════════════════════════════════════════════════════
@@ -543,93 +501,10 @@ class AuthProvider with ChangeNotifier {
     final localPhone = AppConstants.normalizePhoneToLocal(phone);
     final normalizedPhone = _normalizePhone(localPhone);
     final phoneCandidates = AppConstants.phoneLookupCandidates(localPhone);
-    final isBootstrapAccount = _isMockCredentials(localPhone, password);
 
     try {
       final syntheticEmail = _phoneToAuthEmail(normalizedPhone);
 
-      // ✅ في حالة الحسابات الإدارية/التجريبية المعتمدة (01008908728 / admin123 وغيرها):
-      // نسجل دخول فعلي على Firebase Auth (أو ننشئ الحساب تلقائياً عند أول دخول)
-      // مع ضمان إنشاء وثيقة المستخدم في Firestore بصلاحية super_admin / merchant،
-      // وفي حال عدم الاتصال أو قبل نشر القواعد نستخدم جلسة المحاكاة الاحتياطية فوراً.
-      if (isBootstrapAccount) {
-        try {
-          if (_auth.currentUser != null && _auth.currentUser!.isAnonymous) {
-            await _unbindMockSession();
-            await _auth.signOut();
-          }
-          auth.UserCredential credential;
-          try {
-            credential = await _auth.signInWithEmailAndPassword(
-              email: syntheticEmail,
-              password: password,
-            );
-          } on auth.FirebaseAuthException catch (e) {
-            if (e.code == 'user-not-found' ||
-                e.code == 'invalid-credential' ||
-                e.code == 'wrong-password') {
-              credential = await _auth.createUserWithEmailAndPassword(
-                email: syntheticEmail,
-                password: password,
-              );
-            } else {
-              rethrow;
-            }
-          }
-
-          final uid = credential.user!.uid;
-          final expectedType = _bootstrapUserTypeForPhone(localPhone);
-          final expectedName = _bootstrapNameForPhone(localPhone);
-          final expectedUsername = _bootstrapUsernameForPhone(localPhone);
-
-          Map<String, dynamic> userData = {
-            'id': uid,
-            'name': expectedName,
-            'username': expectedUsername,
-            'email': syntheticEmail,
-            'phone': normalizedPhone,
-            'userType': expectedType,
-            'isSuspended': false,
-            'isDeleted': false,
-          };
-
-          try {
-            final docRef = _firestore.collection('users').doc(uid);
-            final doc = await docRef.get().timeout(const Duration(seconds: 6));
-            if (doc.exists && doc.data() != null) {
-              userData = Map<String, dynamic>.from(doc.data()!);
-              userData['id'] = uid;
-              if (localPhone == '01008908728' &&
-                  userData['userType'] != 'super_admin' &&
-                  userData['userType'] != 'admin') {
-                userData['userType'] = 'super_admin';
-                await docRef.set({'userType': 'super_admin'}, SetOptions(merge: true));
-              }
-            } else {
-              await docRef.set({
-                ...userData,
-                'createdAt': FieldValue.serverTimestamp(),
-              }, SetOptions(merge: true));
-            }
-          } catch (firestoreErr) {
-            debugPrint('Bootstrap Firestore sync (non-fatal): $firestoreErr');
-          }
-
-          _user = AppUser.fromMap(userData);
-          final prefs = await SharedPreferences.getInstance();
-          await prefs.setBool('is_guest', false);
-          await prefs.setString('user_id', _user!.id);
-          _status = AuthStatus.authenticated;
-          _onLoginSuccess();
-          notifyListeners();
-          return null;
-        } catch (bootstrapErr) {
-          debugPrint('Bootstrap Firebase Auth fallback to local mock: $bootstrapErr');
-          await _ensureAnonymousSession();
-          await _handleMockLogin(localPhone, password);
-          return null;
-        }
-      }
       try {
         final credential = await _auth.signInWithEmailAndPassword(
           email: syntheticEmail,
@@ -831,40 +706,6 @@ class AuthProvider with ChangeNotifier {
       notifyListeners();
       return 'حدث خطأ غير متوقع، حاول مجدداً.';
     }
-  }
-
-  Future<void> _handleMockLogin(String phone, String password) async {
-    final local = AppConstants.normalizePhoneToLocal(phone);
-    String userType = 'customer';
-    if (local == '01008908728') {
-      userType = 'super_admin';
-    } else if (local == '01234567890') {
-      userType = 'merchant';
-    }
-
-    final normalizedPhone = _normalizePhone(phone);
-    final suffix =
-        phone.length >= 4 ? phone.substring(phone.length - 4) : phone;
-    final mockId = '${userType}_mock_$suffix';
-    await _bindMockSession(mockId);
-    final mockUser = AppUser(
-      id: mockId,
-      name: userType == 'admin'
-          ? 'المدير'
-          : (userType == 'merchant' ? 'التاجر' : 'مستخدم'),
-      username: userType,
-      email: '$userType@sanhour.com',
-      phone: normalizedPhone,
-      userType: userType,
-    );
-
-    _user = mockUser;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('is_guest', false);
-    await prefs.setString('user_id', _user!.id);
-    _status = AuthStatus.authenticated;
-    _onLoginSuccess();
-    notifyListeners();
   }
 
   Future<bool> checkUsernameExists(String username) async {

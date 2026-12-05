@@ -1,6 +1,9 @@
 name: Build Release APK
 
 on:
+  push:
+    branches:
+      - '**'
   workflow_dispatch:
     inputs:
       build_mode:
@@ -12,10 +15,7 @@ on:
         required: false
         default: 'false'
 
-permissions:
-  contents: write
-  actions: read
-  checks: write
+permissions: {}
 
 env:
   DEFAULT_BUILD_MODE: 'release'
@@ -26,12 +26,16 @@ jobs:
     name: Build Sanhour Online Android APK
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    permissions:
+      contents: write
+      actions: read
+      checks: write
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Java 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: 'temurin'
           java-version: '17'
@@ -40,7 +44,7 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: '3.50.0'
+          flutter-version: '3.44.7'
           cache: true
 
       - name: Verify Flutter & Dart versions
@@ -71,26 +75,34 @@ jobs:
         id: build_step
         env:
           INPUT_BUILD_MODE: ${{ github.event.inputs.build_mode }}
-          INPUT_SPLIT_ABI: ${{ github.event.inputs.split_per_abi }}
+          INPUT_SPLIT_PER_ABI: ${{ github.event.inputs.split_per_abi }}
         run: |
           set -o pipefail
-          MODE="$INPUT_BUILD_MODE"
-          if [ -z "$MODE" ]; then MODE="$DEFAULT_BUILD_MODE"; fi
-          SPLIT="$INPUT_SPLIT_ABI"
-          if [ -z "$SPLIT" ]; then SPLIT="$DEFAULT_SPLIT_ABI"; fi
+          MODE="${INPUT_BUILD_MODE:-$DEFAULT_BUILD_MODE}"
+          SPLIT="${INPUT_SPLIT_PER_ABI:-$DEFAULT_SPLIT_ABI}"
+          case "$MODE" in
+            release|debug) ;;
+            *) echo "❌ Invalid build_mode: $MODE" >&2; exit 1 ;;
+          esac
+          case "$SPLIT" in
+            true|false) ;;
+            *) echo "❌ Invalid split_per_abi: $SPLIT" >&2; exit 1 ;;
+          esac
           echo "Building APK with MODE=$MODE, SPLIT=$SPLIT"
           if [ "$MODE" = "debug" ]; then
-            flutter build apk --debug --no-tree-shake-icons 2>&1 | tee build_apk.log
+            flutter build apk --debug --dart-define=ENABLE_MOCK_MODE=false --no-tree-shake-icons 2>&1 | tee build_apk.log
           else
-            flutter build apk --release --no-tree-shake-icons 2>&1 | tee build_apk.log
+            flutter build apk --release --dart-define=ENABLE_MOCK_MODE=false --no-tree-shake-icons 2>&1 | tee build_apk.log
             if [ "$SPLIT" = "true" ]; then
-              flutter build apk --release --split-per-abi --no-tree-shake-icons 2>&1 | tee -a build_apk.log
+              flutter build apk --release --split-per-abi --dart-define=ENABLE_MOCK_MODE=false --no-tree-shake-icons 2>&1 | tee -a build_apk.log
             fi
           fi
 
       - name: Publish APK Build Report Check Run
         if: always()
-        uses: actions/github-script@v7
+        uses: actions/github-script@v8
+        env:
+          BUILD_OUTCOME: ${{ steps.build_step.outcome }}
         with:
           script: |
             const fs = require('fs');
@@ -100,7 +112,8 @@ jobs:
             const tailLines = lines.slice(-120);
             let report = '=== KEY DIAGNOSTICS ===\n' + (errLines.length ? errLines.join('\n') : '(No error lines matched)') + '\n\n=== LOG TAIL (Last 120 Lines) ===\n' + tailLines.join('\n');
             if (report.length > 60000) report = report.slice(-60000);
-            const ok = '${{ steps.build_step.outcome }}' === 'success';
+            const outcome = process.env.BUILD_OUTCOME || 'unknown';
+            const ok = outcome === 'success';
             await github.rest.checks.create({
               owner: context.repo.owner,
               repo: context.repo.repo,
@@ -110,7 +123,7 @@ jobs:
               conclusion: ok ? 'success' : 'failure',
               output: {
                 title: ok ? 'APK Build Succeeded' : 'APK Build Failed — See Error Log',
-                summary: `Build step outcome: ${{ steps.build_step.outcome }}`,
+                summary: `Build step outcome: ${outcome}`,
                 text: '```\n' + report + '\n```',
               },
             });
@@ -132,7 +145,7 @@ jobs:
           ls -lh dist_apk/
 
       - name: Upload APK Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: sanhour-online-apk
           path: dist_apk/*.apk

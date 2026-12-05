@@ -17,23 +17,24 @@ on:
         required: false
         default: 'firestore:rules,firestore:indexes'
 
-permissions:
-  contents: read
-  checks: write
+permissions: {}
 
 jobs:
   firebase-deploy:
     name: Deploy Firestore Rules & Indexes
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      checks: write
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
-      - name: Setup Node.js 20
-        uses: actions/setup-node@v4
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v6
         with:
-          node-version: '20'
+          node-version: '22'
 
       - name: Install Firebase CLI
         run: npm install -g firebase-tools
@@ -43,12 +44,29 @@ jobs:
         env:
           FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          INPUT_DEPLOY_TARGETS: ${{ github.event.inputs.deploy_targets }}
         run: |
-          set -e
-          TARGETS="${{ github.event.inputs.deploy_targets }}"
-          if [ -z "$TARGETS" ]; then
-            TARGETS="firestore:rules,firestore:indexes"
-          fi
+          set -euo pipefail
+          RAW_TARGETS="${INPUT_DEPLOY_TARGETS:-firestore:rules,firestore:indexes}"
+          VALID_TARGETS=""
+          IFS=',' read -ra ITEMS <<< "$RAW_TARGETS"
+          for item in "${ITEMS[@]}"; do
+            trimmed="$(echo "$item" | xargs)"
+            case "$trimmed" in
+              firestore:rules|firestore:indexes|firestore)
+                if [ -z "$VALID_TARGETS" ]; then
+                  VALID_TARGETS="$trimmed"
+                else
+                  VALID_TARGETS="${VALID_TARGETS},${trimmed}"
+                fi
+                ;;
+              *)
+                echo "❌ Invalid or unsupported Spark-plan deploy target: $trimmed" >&2
+                exit 1
+                ;;
+            esac
+          done
+          TARGETS="${VALID_TARGETS:-firestore:rules,firestore:indexes}"
           if [ -n "$FIREBASE_SERVICE_ACCOUNT" ]; then
             echo "$FIREBASE_SERVICE_ACCOUNT" > /tmp/gcp-sa.json
             export GOOGLE_APPLICATION_CREDENTIALS="/tmp/gcp-sa.json"
