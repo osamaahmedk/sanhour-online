@@ -1,6 +1,6 @@
 // lib/widgets/gemini_chat_button.dart
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
@@ -20,13 +20,13 @@ class GeminiChatButton extends StatelessWidget {
       heroTag: 'gemini_fab',
       onPressed: () {
         if (!kIsWeb) HapticFeedback.lightImpact();
-        _openChat(context);
+        openChat(context);
       },
       child: const Icon(Icons.auto_awesome, color: Colors.white, size: 20),
     );
   }
 
-  void _openChat(BuildContext context) {
+  static void openChat(BuildContext context) {
     final auth = context.read<AuthProvider>();
     GeminiUserType userType;
     switch (auth.userRole) {

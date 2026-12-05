@@ -1,7 +1,7 @@
 // lib/screens/login_screen.dart
 // ✅ تسجيل الدخول وإنشاء الحساب حصرياً عبر Google و Facebook (مع خيار التصفح كزائر)
 // ✅ لا يتم أخذ الاسم أو الصورة من جوجل/فيسبوك — المستخدم يدخلهما بنفسه في CompleteProfileScreen
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:provider/provider.dart';
 import 'package:sanhour_online/providers/auth_provider.dart';

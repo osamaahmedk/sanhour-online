@@ -1,7 +1,7 @@
 // lib/widgets/tactile_button.dart
 // ✅ زر تفاعلي ملموس: AnimatedScale + معالجة onTapCancel لمنع تعليق التصغير + HapticFeedback
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 enum TactileHaptic { none, light, selection, medium }

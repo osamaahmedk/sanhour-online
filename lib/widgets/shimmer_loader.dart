@@ -1,6 +1,6 @@
 // lib/widgets/shimmer_loader.dart
 // ✅ ترقية الشيمر: دعم كامل للوضع الليلي + RepaintBoundary + AppSkeletonizer التلقائي
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
 /// غلاف Skeletonizer موحّد يحوّل أي واجهة إلى Skeleton تلقائياً مع انتقال ناعم

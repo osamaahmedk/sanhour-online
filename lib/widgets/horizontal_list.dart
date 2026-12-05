@@ -1,5 +1,5 @@
 // lib/widgets/horizontal_list.dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../providers/shops_provider.dart';
 import '../screens/detail_screen.dart';
