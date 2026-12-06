@@ -162,6 +162,31 @@ jobs:
           done
           ls -lh dist_apk/
 
+      - name: Print APK signing certificate fingerprints
+        continue-on-error: true
+        run: |
+          set +e
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          BT="$(ls -1d "$SDK"/build-tools/*/ 2>/dev/null | sort -V | tail -1)"
+          APKSIGNER="${BT}apksigner"
+          echo "ANDROID_HOME=$SDK"
+          echo "apksigner=$APKSIGNER"
+          shopt -s nullglob
+          apks=(dist_apk/*.apk)
+          if [ ${#apks[@]} -eq 0 ]; then
+            echo "No APK found in dist_apk/, nothing to print."
+            exit 0
+          fi
+          if [ ! -x "$APKSIGNER" ]; then
+            echo "apksigner not found under $SDK/build-tools, skipping."
+            exit 0
+          fi
+          for apk in "${apks[@]}"; do
+            echo "=== $apk"
+            "$APKSIGNER" verify --print-certs "$apk" 2>&1 | grep -E 'Signer #1 certificate (SHA-1|SHA-256) digest' || echo "(no certificate line printed for $apk)"
+          done
+          exit 0
+
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v7
         with:
