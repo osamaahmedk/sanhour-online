@@ -5,6 +5,7 @@ import 'dart:developer' as developer;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/review_model.dart';
 import 'notification_service.dart';
+import 'worker_api_service.dart';
 
 class ReviewService {
   static final FirebaseFirestore _firestore = FirebaseFirestore.instance;
@@ -50,6 +51,18 @@ class ReviewService {
     };
 
     await reviewRef.set(reviewMap);
+
+    // ✅ استدعاء Worker لحساب متوسط التقييم وعدد المراجعات فور الكتابة
+    try {
+      await WorkerApiService.onReviewWritten(
+        targetId: review.targetId,
+        targetType: review.targetType,
+        reviewId: deterministicId,
+      );
+    } catch (e) {
+      developer.log('onReviewWritten error (non-critical): $e',
+          name: 'ReviewService');
+    }
 
     // ✅ إرسال إشعار لصاحب المحل عند إضافة تقييم جديد
     try {
@@ -154,5 +167,15 @@ class ReviewService {
       String targetType,
       int rating) async {
     await _firestore.collection('reviews').doc(reviewId).delete();
+    try {
+      await WorkerApiService.onReviewWritten(
+        targetId: targetId,
+        targetType: targetType,
+        reviewId: reviewId,
+      );
+    } catch (e) {
+      developer.log('onReviewWritten (delete) error (non-critical): $e',
+          name: 'ReviewService');
+    }
   }
 }

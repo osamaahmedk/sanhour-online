@@ -212,6 +212,17 @@ class WorkerApiService {
   ) =>
       call('enqueueNotification', params);
 
+  static Future<Map<String, dynamic>> onReviewWritten({
+    required String targetId,
+    required String targetType,
+    String? reviewId,
+  }) =>
+      call('onReviewWritten', {
+        'targetId': targetId,
+        'targetType': targetType,
+        if (reviewId != null && reviewId.isNotEmpty) 'reviewId': reviewId,
+      });
+
   /// حذف صورة من Cloudinary عبر الخادم (يتحقق من توكن المستخدم وملكية المسار)
   static Future<Map<String, dynamic>> destroyCloudinaryAsset({
     required String publicId,

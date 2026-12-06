@@ -160,7 +160,7 @@ class SubscriptionService {
       return SubscriptionResult.ok(resolvedNewEnd);
     } on WorkerApiException catch (e) {
       developer.log('renewSubscription functions error: ${e.message}');
-      return SubscriptionResult.fail(e.message ?? 'كود التجديد غير صالح.');
+      return SubscriptionResult.fail(e.message);
     } catch (e) {
       developer.log('renewSubscription unexpected error: $e');
       return const SubscriptionResult.fail('حدث خطأ غير متوقع. حاول مجدداً.');

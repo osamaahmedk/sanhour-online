@@ -168,7 +168,31 @@ class AdminService {
 
   static Future<void> deleteContent(
       String collection, String docId) async {
+    String? reviewTargetId;
+    String? reviewTargetType;
+    if (collection == 'reviews') {
+      try {
+        final snap = await _firestore.collection('reviews').doc(docId).get();
+        final data = snap.data();
+        reviewTargetId = data?['targetId']?.toString();
+        reviewTargetType = data?['targetType']?.toString() ?? 'shop';
+      } catch (_) {}
+    }
     await _firestore.collection(collection).doc(docId).delete();
+    if (collection == 'reviews' &&
+        reviewTargetId != null &&
+        reviewTargetId.isNotEmpty) {
+      try {
+        await WorkerApiService.onReviewWritten(
+          targetId: reviewTargetId,
+          targetType: reviewTargetType ?? 'shop',
+          reviewId: docId,
+        );
+      } catch (e) {
+        developer.log('onReviewWritten (admin delete) error: $e',
+            name: 'AdminService');
+      }
+    }
     AuditAction action;
     switch (collection) {
       case 'products':
