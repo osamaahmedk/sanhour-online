@@ -938,10 +938,29 @@ exports.claimPendingShops = onCall(async (request) => {
   const callerUid = assertAuthenticatedUser(request);
   const callerData = await getCallerProfile(callerUid);
 
-  const rawPhone = String(callerData.phone || "").trim();
+  const rawPhone = String(
+    (request.auth.token && request.auth.token.phone_number) ||
+      callerData.verifiedPhone ||
+      callerData.phone ||
+      ""
+  ).trim();
   const candidates = phoneLookupCandidates(rawPhone);
   if (candidates.length === 0) {
     return { claimedCount: 0, requestedCount: 0 };
+  }
+
+  const existingPending = await db
+    .collection("shop_claim_requests")
+    .where("requesterId", "==", callerUid)
+    .where("status", "==", "pending")
+    .limit(4)
+    .get();
+  if (existingPending.size >= 3) {
+    return {
+      claimedCount: 0,
+      requestedCount: 0,
+      message: "لديك 3 طلبات استلام معلقة بالفعل بانتظار مراجعة الإدارة.",
+    };
   }
 
   const shopsSnap = await db
@@ -1171,6 +1190,8 @@ exports.manageShopTeam = onCall(async (request) => {
       inviterId: callerUid,
       inviterName: callerData.name || "مالك المحل",
       inviteeId: targetDoc.id,
+      inviteeName: (targetDoc.data() && targetDoc.data().name) || "",
+      inviteePhone: (targetDoc.data() && targetDoc.data().phone) || "",
       role,
       status: "pending",
       createdAt: admin.firestore.FieldValue.serverTimestamp(),

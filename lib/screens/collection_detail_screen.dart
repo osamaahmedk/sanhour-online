@@ -1,10 +1,10 @@
 // lib/screens/collection_detail_screen.dart
 // ✅ إلغاء حوار الهدية/الخصم عند الدعوة
 // ✅ دعوة عبر رقم الهاتف (بكل الصيغ) أو اسم المستخدم + فتح العنصر عند النقر
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cloud_functions/cloud_functions.dart';
+import '../services/worker_api_service.dart';
 import '../services/notification_service.dart';
 import 'package:provider/provider.dart';
 import '../models/wishlist_collection_model.dart';
@@ -44,11 +44,11 @@ class _CollectionDetailScreenState extends State<CollectionDetailScreen> {
           borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLS) => Padding(
-          padding: EdgeInsetsDirectional.only(
+          padding: EdgeInsets.only(
             bottom: MediaQuery.of(ctx).viewInsets.bottom,
             top: 20,
-            start: 20,
-            end: 20,
+            left: 20,
+            right: 20,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -56,14 +56,13 @@ class _CollectionDetailScreenState extends State<CollectionDetailScreen> {
             children: [
               Row(children: [
                 const Icon(Icons.person_add_outlined,
-                    color: Color(0xFF3D6B5E)),
+                    color: Color(0xFF5E35B1)),
                 const SizedBox(width: 10),
                 const Text('دعوة شخص للقائمة',
                     style:
                         TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
                 const Spacer(),
                 IconButton(
-                  tooltip: 'إغلاق',
                   onPressed: () => Navigator.pop(ctx),
                   icon: const Icon(Icons.close),
                 ),
@@ -99,7 +98,7 @@ class _CollectionDetailScreenState extends State<CollectionDetailScreen> {
                 const SizedBox(width: 10),
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Color(0xFF3D6B5E),
+                    backgroundColor: const Color(0xFF5E35B1),
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10)),
@@ -149,15 +148,15 @@ class _CollectionDetailScreenState extends State<CollectionDetailScreen> {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF3D6B5E).withValues(alpha: 0.07),
+                    color: const Color(0xFF5E35B1).withValues(alpha: 0.07),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
                         color:
-                            const Color(0xFF3D6B5E).withValues(alpha: 0.3)),
+                            const Color(0xFF5E35B1).withValues(alpha: 0.3)),
                   ),
                   child: Row(children: [
                     CircleAvatar(
-                      backgroundColor: const Color(0xFF3D6B5E),
+                      backgroundColor: const Color(0xFF5E35B1),
                       child: Text(
                         ((foundUser!['name'] as String? ?? 'م').trim().isNotEmpty
                                 ? (foundUser!['name'] as String).trim()[0]
@@ -224,10 +223,8 @@ class _CollectionDetailScreenState extends State<CollectionDetailScreen> {
     final cleanQuery = query.replaceFirst('@', '').trim();
     if (cleanQuery.isEmpty) return null;
     try {
-      final callable = FirebaseFunctions.instance.httpsCallable('lookupUserPublicProfile');
-      final res = await callable.call({'query': cleanQuery});
-      final data = res.data;
-      if (data is Map && data['found'] == true && data['id'] != null) {
+      final data = await WorkerApiService.lookupUserPublicProfile(query: cleanQuery);
+      if (data['found'] == true && data['id'] != null) {
         return {
           'id': data['id'].toString(),
           'name': (data['name'] ?? 'مستخدم').toString(),
@@ -271,8 +268,6 @@ class _CollectionDetailScreenState extends State<CollectionDetailScreen> {
       });
 
       await FirebaseFirestore.instance.collection('notifications').add({
-        'title': 'دعوة لقائمة مشتريات 🛒',
-        'body': '$senderName يدعوك للانضمام لقائمة "${col.name}"',
         'type': 'collection_invite',
         'targetUserId': targetUserId,
         'fromUserId': auth.user?.id ?? '',
@@ -338,7 +333,7 @@ class _CollectionDetailScreenState extends State<CollectionDetailScreen> {
           appBar: AppBar(
             title: Text(updated.name,
                 style: const TextStyle(fontWeight: FontWeight.bold)),
-            backgroundColor: Color(0xFF3D6B5E),
+            backgroundColor: const Color(0xFF5E35B1),
             foregroundColor: Colors.white,
             actions: [
               IconButton(
@@ -389,15 +384,15 @@ class _CollectionDetailScreenState extends State<CollectionDetailScreen> {
                       width: double.infinity,
                       padding: const EdgeInsets.symmetric(
                           horizontal: 16, vertical: 10),
-                      color: const Color(0xFF3D6B5E).withValues(alpha: 0.07),
+                      color: const Color(0xFF5E35B1).withValues(alpha: 0.07),
                       child: Row(children: [
                         const Icon(Icons.collections_bookmark,
-                            size: 16, color: Color(0xFF3D6B5E)),
+                            size: 16, color: Color(0xFF5E35B1)),
                         const SizedBox(width: 8),
                         Text(
                           '${updated.items.length} عنصر في القائمة',
                           style: const TextStyle(
-                              color: Color(0xFF3D6B5E),
+                              color: Color(0xFF5E35B1),
                               fontWeight: FontWeight.w600,
                               fontSize: 13),
                         ),
@@ -454,10 +449,9 @@ class _CollectionDetailScreenState extends State<CollectionDetailScreen> {
                                   ? Text(
                                       '${item.price.toStringAsFixed(0)} جنيه',
                                       style: const TextStyle(
-                                          color: Color(0xFF3D6B5E)))
+                                          color: Color(0xFF5E35B1)))
                                   : null,
                               trailing: IconButton(
-                                tooltip: 'حذف',
                                 icon: const Icon(Icons.delete_outline,
                                     color: Colors.red, size: 20),
                                 onPressed: () =>
@@ -515,7 +509,7 @@ class _CollectionDetailScreenState extends State<CollectionDetailScreen> {
               child: const Text('إلغاء')),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF3D6B5E),
+                backgroundColor: const Color(0xFF5E35B1),
                 foregroundColor: Colors.white),
             onPressed: () {
               final name = ctrl.text.trim();

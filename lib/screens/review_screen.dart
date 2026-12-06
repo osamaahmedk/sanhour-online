@@ -1,15 +1,11 @@
 // lib/screens/review_screen.dart
-import 'dart:io';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_rating_bar/flutter_rating_bar.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:sanhour_online/models/review_model.dart';
 import 'package:sanhour_online/providers/auth_provider.dart' as app_auth;
 import 'package:sanhour_online/services/api_service.dart';
-import 'package:sanhour_online/services/media_upload_service.dart';
-import 'package:sanhour_online/widgets/cached_image.dart';
 
 class ReviewScreen extends StatefulWidget {
   final String itemId;
@@ -30,11 +26,7 @@ class ReviewScreen extends StatefulWidget {
 class _ReviewScreenState extends State<ReviewScreen> {
   double _rating = 0;
   final TextEditingController _reviewController = TextEditingController();
-  final List<String> _selectedImages = [];
-  final ImagePicker _imagePicker = ImagePicker();
-
   bool _isSubmitting = false;
-  bool _isImageUploading = false;
 
   late Future<List<Review>> _reviewsFuture;
 
@@ -54,55 +46,6 @@ class _ReviewScreenState extends State<ReviewScreen> {
   void dispose() {
     _reviewController.dispose();
     super.dispose();
-  }
-
-  Future<void> _pickImage() async {
-    try {
-      final XFile? image = await _imagePicker.pickImage(
-        source: ImageSource.gallery,
-        maxWidth: 1000,
-        maxHeight: 1000,
-        imageQuality: 80,
-      );
-
-      if (image != null) {
-        if (!mounted) return;
-        setState(() => _isImageUploading = true);
-
-        final uploadedImageUrl = await MediaUploadService.uploadFile(
-          file: File(image.path),
-          folder: 'reviews_images',
-          kind: MediaKind.image,
-        );
-
-        if (!mounted) return;
-        setState(() {
-          _selectedImages.add(uploadedImageUrl);
-          _isImageUploading = false;
-        });
-      }
-    } on MediaUploadException catch (e) {
-      if (!mounted) return;
-      setState(() => _isImageUploading = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.userMessage), backgroundColor: Colors.red));
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _isImageUploading = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-              'فشل رفع الصورة: ${e.toString().replaceAll("Exception:", "")}'),
-          backgroundColor: Colors.red,
-        ),
-      );
-    }
-  }
-
-  void _removeImage(String image) {
-    setState(() {
-      _selectedImages.remove(image);
-    });
   }
 
   Future<void> _submitReview() async {
@@ -139,7 +82,6 @@ class _ReviewScreenState extends State<ReviewScreen> {
         userImage: currentUser.profileImageUrl ?? '',
         rating: _rating.round(),
         comment: _reviewController.text.trim(),
-        images: _selectedImages,
         createdAt: DateTime.now(),
         reply: null,
         repliedAt: null,
@@ -152,7 +94,6 @@ class _ReviewScreenState extends State<ReviewScreen> {
       setState(() {
         _rating = 0;
         _reviewController.clear();
-        _selectedImages.clear();
         _isSubmitting = false;
       });
 
@@ -161,7 +102,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('تم إرسال تقييمك بنجاح! شكراً لك.'),
-          backgroundColor: Color(0xFF3D6B5E),
+          backgroundColor: Color(0xFF5E35B1),
         ),
       );
     } catch (e) {
@@ -208,7 +149,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
       child: Scaffold(
         appBar: AppBar(
           title: Text('تقييم ${widget.itemName}'),
-          backgroundColor: const Color(0xFF3D6B5E),
+          backgroundColor: const Color(0xFF5E35B1),
           foregroundColor: Colors.white,
           centerTitle: true,
         ),
@@ -241,7 +182,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1B201E) : Colors.grey[50],
+            color: isDark ? const Color(0xFF1E1E2E) : Colors.grey[50],
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
                 color: isDark ? Colors.white12 : Colors.grey.shade200),
@@ -287,16 +228,13 @@ class _ReviewScreenState extends State<ReviewScreen> {
             labelText: 'تفاصيل التجربة',
           ),
         ),
-        const SizedBox(height: 15),
-        _buildImagePickerSection(isDark),
         const SizedBox(height: 20),
         SizedBox(
           height: 50,
           child: ElevatedButton(
-            onPressed:
-                (_isSubmitting || _isImageUploading) ? null : _submitReview,
+            onPressed: _isSubmitting ? null : _submitReview,
             style: ElevatedButton.styleFrom(
-              backgroundColor: Color(0xFF3D6B5E),
+              backgroundColor: const Color(0xFF5E35B1),
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10)),
@@ -309,84 +247,6 @@ class _ReviewScreenState extends State<ReviewScreen> {
                 : const Text('نشر التقييم',
                     style:
                         TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildImagePickerSection(bool isDark) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text('إضافة صور (اختياري)',
-            style: TextStyle(fontWeight: FontWeight.bold)),
-        const SizedBox(height: 10),
-        SizedBox(
-          height: 90,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            children: [
-              if (_selectedImages.length < 5)
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(end: 10),
-                  child: InkWell(
-                    onTap: _isImageUploading ? null : _pickImage,
-                    borderRadius: BorderRadius.circular(10),
-                    child: Container(
-                      width: 90,
-                      decoration: BoxDecoration(
-                        color: isDark
-                            ? const Color(0xFF232927)
-                            : Colors.grey[200],
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                            color: isDark
-                                ? Colors.white24
-                                : Colors.grey.shade400),
-                      ),
-                      child: _isImageUploading
-                          ? const Center(child: CircularProgressIndicator())
-                          : const Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(Icons.camera_alt, color: Colors.grey),
-                                Text('إضافة',
-                                    style: TextStyle(
-                                        fontSize: 12, color: Colors.grey)),
-                              ],
-                            ),
-                    ),
-                  ),
-                ),
-              ..._selectedImages.map((img) => Stack(
-                    children: [
-                      Container(
-                        width: 90,
-                        margin: const EdgeInsetsDirectional.only(end: 10),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(10),
-                          image: DecorationImage(
-                              image: NetworkImage(img), fit: BoxFit.cover),
-                          border: Border.all(color: Colors.grey.shade300),
-                        ),
-                      ),
-                      Positioned(
-                        top: 2,
-                        right: 12,
-                        child: InkWell(
-                          onTap: () => _removeImage(img),
-                          child: const CircleAvatar(
-                            radius: 10,
-                            backgroundColor: Colors.red,
-                            child: Icon(Icons.close,
-                                size: 14, color: Colors.white),
-                          ),
-                        ),
-                      ),
-                    ],
-                  )),
-            ],
           ),
         ),
       ],
@@ -433,7 +293,6 @@ class _ReviewScreenState extends State<ReviewScreen> {
     final userImage = review.userImage;
     final reply = review.reply;
     final repliedAt = review.repliedAt;
-    final reviewImages = review.images;
 
     return Card(
       margin: const EdgeInsets.only(bottom: 16),
@@ -466,7 +325,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
                       Text(
                         DateFormat('dd/MM/yyyy').format(review.createdAt),
                         style:
-                            const TextStyle(fontSize: 11.5, color: Colors.grey),
+                            const TextStyle(fontSize: 10, color: Colors.grey),
                       ),
                     ],
                   ),
@@ -497,40 +356,16 @@ class _ReviewScreenState extends State<ReviewScreen> {
               Text(review.comment,
                   style: const TextStyle(fontSize: 14, height: 1.4)),
 
-            if (reviewImages != null && reviewImages.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              SizedBox(
-                height: 70,
-                child: ListView.builder(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: reviewImages.length,
-                  itemBuilder: (context, imgIndex) {
-                    return Padding(
-                      padding: const EdgeInsetsDirectional.only(end: 8.0),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(8),
-                        child: CachedImage(
-                            imageUrl: reviewImages[imgIndex],
-                            width: 70,
-                            height: 70,
-                            fit: BoxFit.cover),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ],
-
             if (reply != null && reply.isNotEmpty) ...[
               const SizedBox(height: 12),
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF3D6B5E).withValues(alpha: 0.08),
+                  color: const Color(0xFF5E35B1).withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(
-                      color: const Color(0xFF3D6B5E).withValues(alpha: 0.25)),
+                      color: const Color(0xFF5E35B1).withValues(alpha: 0.25)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -538,19 +373,19 @@ class _ReviewScreenState extends State<ReviewScreen> {
                     Row(
                       children: [
                         const Icon(Icons.store,
-                            size: 16, color: Color(0xFF3D6B5E)),
+                            size: 16, color: Color(0xFF5E35B1)),
                         const SizedBox(width: 6),
                         const Text('رد البائع',
                             style: TextStyle(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 12,
-                                color: Color(0xFF3D6B5E))),
+                                color: Color(0xFF5E35B1))),
                         const Spacer(),
                         if (repliedAt != null)
                           Text(
                             DateFormat('dd/MM').format(repliedAt),
                             style: const TextStyle(
-                                fontSize: 11.5, color: Colors.grey),
+                                fontSize: 10, color: Colors.grey),
                           ),
                       ],
                     ),

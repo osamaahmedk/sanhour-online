@@ -1,8 +1,10 @@
 // lib/screens/merchant/team_management_screen.dart
-// ✅ P0-5 Fix: إدارة وعرض أعضاء الفريق عبر Cloud Function (manageShopTeam) دون فهرسة مجموعة users من العميل
-import 'package:material_ui/material_ui.dart';
-import 'package:cloud_functions/cloud_functions.dart';
+// ✅ إدارة أعضاء الفريق والدعوات المعلقة عبر Cloudflare Worker (manageShopTeam)
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
 import '../../models/shop.dart';
+import '../../services/worker_api_service.dart';
 import '../../utils/constants.dart';
 import '../../utils/logger.dart';
 
@@ -15,8 +17,8 @@ class TeamManagementScreen extends StatefulWidget {
 }
 
 class _TeamManagementScreenState extends State<TeamManagementScreen> {
-  final _functions = FirebaseFunctions.instance;
   List<Map<String, dynamic>> _teamMembers = [];
+  List<Map<String, dynamic>> _pendingInvites = [];
   bool _isLoading = true;
 
   @override
@@ -28,14 +30,32 @@ class _TeamManagementScreenState extends State<TeamManagementScreen> {
   Future<void> _loadTeam() async {
     setState(() => _isLoading = true);
     try {
-      final callable = _functions.httpsCallable('manageShopTeam');
-      final res = await callable.call({
+      final data = await WorkerApiService.manageShopTeam({
         'shopId': widget.shop.id,
         'action': 'list',
       });
-      final data = res.data;
       final rawMembers =
-          (data is Map && data['members'] is List) ? data['members'] as List : [];
+          (data['members'] is List) ? data['members'] as List : [];
+
+      final invites = <Map<String, dynamic>>[];
+      final currentUid = FirebaseAuth.instance.currentUser?.uid;
+      if (currentUid != null && currentUid.isNotEmpty) {
+        try {
+          final invSnap = await FirebaseFirestore.instance
+              .collection('shop_team_invites')
+              .where('shopId', isEqualTo: widget.shop.id)
+              .where('inviterId', isEqualTo: currentUid)
+              .where('status', isEqualTo: 'pending')
+              .get();
+          for (final doc in invSnap.docs) {
+            final map = Map<String, dynamic>.from(doc.data());
+            map['id'] = doc.id;
+            invites.add(map);
+          }
+        } catch (e) {
+          AppLogger.error('loadPendingInvites error', e);
+        }
+      }
 
       if (mounted) {
         setState(() {
@@ -43,6 +63,7 @@ class _TeamManagementScreenState extends State<TeamManagementScreen> {
               .whereType<Map>()
               .map((m) => Map<String, dynamic>.from(m))
               .toList();
+          _pendingInvites = invites;
           _isLoading = false;
         });
       }
@@ -63,8 +84,7 @@ class _TeamManagementScreenState extends State<TeamManagementScreen> {
         return;
       }
 
-      final callable = _functions.httpsCallable('manageShopTeam');
-      await callable.call({
+      await WorkerApiService.manageShopTeam({
         'shopId': widget.shop.id,
         'action': 'add',
         'phone': phone.trim(),
@@ -72,15 +92,16 @@ class _TeamManagementScreenState extends State<TeamManagementScreen> {
       });
 
       if (!mounted) return;
+      final roleLabel = role == 'partner' ? 'شريك' : 'عامل';
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content:
-              Text('✅ تمت إضافة ${role == 'partner' ? 'الشريك' : 'العامل'}'),
+          content: Text(
+              '📩 تم إرسال دعوة للعضو ($roleLabel) — بانتظار موافقته من الإشعارات'),
           backgroundColor: Colors.green));
       await _loadTeam();
-    } on FirebaseFunctionsException catch (e) {
+    } on WorkerApiException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(e.message ?? 'تعذّرت إضافة العضو'),
+          content: Text(e.message),
           backgroundColor: Colors.red));
     } catch (e) {
       if (!mounted) return;
@@ -90,14 +111,40 @@ class _TeamManagementScreenState extends State<TeamManagementScreen> {
     }
   }
 
+  Future<void> _cancelInvite(String inviteId) async {
+    try {
+      await FirebaseFirestore.instance
+          .collection('shop_team_invites')
+          .doc(inviteId)
+          .delete();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('تم إلغاء الدعوة المعلقة'),
+        backgroundColor: Colors.orange,
+      ));
+      await _loadTeam();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('تعذّر إلغاء الدعوة، حاول مجدداً'),
+        backgroundColor: Colors.red,
+      ));
+    }
+  }
+
   Future<void> _removeMember(String userId) async {
     try {
-      final callable = _functions.httpsCallable('manageShopTeam');
-      await callable.call({
+      await WorkerApiService.manageShopTeam({
         'shopId': widget.shop.id,
         'action': 'remove',
         'userId': userId,
       });
+    } on WorkerApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(e.message),
+          backgroundColor: Colors.red));
+      return;
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
@@ -117,7 +164,7 @@ class _TeamManagementScreenState extends State<TeamManagementScreen> {
       context: context,
       builder: (_) => StatefulBuilder(
           builder: (ctx, setS) => AlertDialog(
-                title: const Text('إضافة عضو للفريق'),
+                title: const Text('دعوة عضو للفريق'),
                 content: Column(mainAxisSize: MainAxisSize.min, children: [
                   TextField(
                     controller: phoneCtrl,
@@ -131,7 +178,7 @@ class _TeamManagementScreenState extends State<TeamManagementScreen> {
                   ),
                   const SizedBox(height: 16),
                   const Align(
-                      alignment: AlignmentDirectional.centerEnd,
+                      alignment: Alignment.centerRight,
                       child: Text('الصلاحية:',
                           style: TextStyle(fontWeight: FontWeight.bold))),
                   const SizedBox(height: 8),
@@ -147,14 +194,14 @@ class _TeamManagementScreenState extends State<TeamManagementScreen> {
                           title: Text('عامل (Worker)'),
                           subtitle: Text('إضافة وتعديل المنتجات والعروض فقط'),
                           value: 'worker',
-                          activeColor: Color(0xFF3D6B5E),
+                          activeColor: Color(0xFF5E35B1),
                         ),
                         RadioListTile<String>(
                           title: Text('شريك (Partner)'),
                           subtitle:
                               Text('صلاحيات كاملة ما عدا الاشتراك والفريق'),
                           value: 'partner',
-                          activeColor: Color(0xFF3D6B5E),
+                          activeColor: Color(0xFF5E35B1),
                         ),
                       ],
                     ),
@@ -166,7 +213,7 @@ class _TeamManagementScreenState extends State<TeamManagementScreen> {
                       child: const Text('إلغاء')),
                   ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF3D6B5E),
+                        backgroundColor: const Color(0xFF5E35B1),
                         foregroundColor: Colors.white),
                     onPressed: () {
                       Navigator.pop(ctx);
@@ -174,7 +221,7 @@ class _TeamManagementScreenState extends State<TeamManagementScreen> {
                         _addMember(phoneCtrl.text.trim(), selectedRole);
                       }
                     },
-                    child: const Text('إضافة'),
+                    child: const Text('إرسال دعوة'),
                   ),
                 ],
               )),
@@ -183,15 +230,16 @@ class _TeamManagementScreenState extends State<TeamManagementScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isEmptyAll = _teamMembers.isEmpty && _pendingInvites.isEmpty;
     return Scaffold(
       appBar: AppBar(
         title: const Text('فريق العمل'),
-        backgroundColor: const Color(0xFF3D6B5E),
+        backgroundColor: const Color(0xFF5E35B1),
         foregroundColor: Colors.white,
         actions: [
           IconButton(
             icon: const Icon(Icons.person_add_outlined),
-            tooltip: 'إضافة عضو',
+            tooltip: 'دعوة عضو',
             onPressed: _showAddDialog,
           ),
         ],
@@ -200,20 +248,47 @@ class _TeamManagementScreenState extends State<TeamManagementScreen> {
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(
               onRefresh: _loadTeam,
-              child: _teamMembers.isEmpty
+              child: isEmptyAll
                   ? _buildEmpty()
-                  : ListView.builder(
+                  : ListView(
                       padding: const EdgeInsets.all(16),
-                      itemCount: _teamMembers.length,
-                      itemBuilder: (_, i) =>
-                          _buildMemberCard(_teamMembers[i]),
+                      children: [
+                        if (_pendingInvites.isNotEmpty) ...[
+                          const Padding(
+                            padding: EdgeInsets.only(bottom: 8),
+                            child: Text(
+                              'دعوات معلقة بانتظار الموافقة',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.orange,
+                              ),
+                            ),
+                          ),
+                          ..._pendingInvites.map(_buildPendingInviteCard),
+                          const SizedBox(height: 16),
+                        ],
+                        if (_teamMembers.isNotEmpty) ...[
+                          const Padding(
+                            padding: EdgeInsets.only(bottom: 8),
+                            child: Text(
+                              'أعضاء الفريق الحاليون',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                          ..._teamMembers.map(_buildMemberCard),
+                        ],
+                      ],
                     ),
             ),
       floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: Color(0xFF3D6B5E),
+        backgroundColor: const Color(0xFF5E35B1),
         foregroundColor: Colors.white,
         icon: const Icon(Icons.person_add),
-        label: const Text('إضافة عضو'),
+        label: const Text('دعوة عضو'),
         onPressed: _showAddDialog,
       ),
     );
@@ -227,9 +302,60 @@ class _TeamManagementScreenState extends State<TeamManagementScreen> {
         const Text('لا يوجد أعضاء في الفريق',
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
         const SizedBox(height: 8),
-        Text('أضف شريكاً أو عاملاً للمساعدة في إدارة المتجر',
+        Text('ادعُ شريكاً أو عاملاً للمساعدة في إدارة المتجر',
             style: TextStyle(color: Colors.grey[500])),
       ]),
+    );
+  }
+
+  Widget _buildPendingInviteCard(Map<String, dynamic> invite) {
+    final role = invite['role'] as String? ?? 'worker';
+    final isPartner = role == 'partner';
+    final inviteeName = (invite['inviteeName'] as String? ?? '').trim();
+    final inviteePhone = (invite['inviteePhone'] as String? ?? '').trim();
+    final displayTitle = inviteeName.isNotEmpty
+        ? inviteeName
+        : (inviteePhone.isNotEmpty ? inviteePhone : 'عضو مدعو');
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: Colors.orange.withValues(alpha: 0.4)),
+      ),
+      child: ListTile(
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        leading: CircleAvatar(
+          backgroundColor: Colors.orange.withValues(alpha: 0.12),
+          child: const Icon(Icons.hourglass_top_rounded, color: Colors.orange),
+        ),
+        title: Text(displayTitle,
+            style: const TextStyle(fontWeight: FontWeight.bold)),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (inviteePhone.isNotEmpty && inviteeName.isNotEmpty)
+              Text(inviteePhone, style: const TextStyle(fontSize: 12)),
+            const SizedBox(height: 4),
+            Text(
+              isPartner
+                  ? '🤝 دعوة شريك — بانتظار قبول العضو'
+                  : '👷 دعوة عامل — بانتظار قبول العضو',
+              style: TextStyle(
+                color: Colors.orange[800],
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
+        ),
+        trailing: TextButton.icon(
+          onPressed: () => _cancelInvite(invite['id'].toString()),
+          icon: const Icon(Icons.close, size: 16, color: Colors.red),
+          label: const Text('إلغاء', style: TextStyle(color: Colors.red)),
+        ),
+      ),
     );
   }
 
@@ -245,11 +371,11 @@ class _TeamManagementScreenState extends State<TeamManagementScreen> {
             const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         leading: CircleAvatar(
           backgroundColor: isPartner
-              ? const Color(0xFF3D6B5E).withValues(alpha: 0.1)
+              ? const Color(0xFF5E35B1).withValues(alpha: 0.1)
               : Colors.orange.withValues(alpha: 0.1),
           child: Icon(
             isPartner ? Icons.supervisor_account : Icons.person,
-            color: isPartner ? const Color(0xFF3D6B5E) : Colors.orange,
+            color: isPartner ? const Color(0xFF5E35B1) : Colors.orange,
           ),
         ),
         title: Text(member['name'] ?? 'مستخدم',
@@ -262,7 +388,7 @@ class _TeamManagementScreenState extends State<TeamManagementScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
             decoration: BoxDecoration(
               color: isPartner
-                  ? Color(0xFF3D6B5E).withValues(alpha: 0.1)
+                  ? const Color(0xFF5E35B1).withValues(alpha: 0.1)
                   : Colors.orange.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(12),
             ),
@@ -272,7 +398,7 @@ class _TeamManagementScreenState extends State<TeamManagementScreen> {
                   : '👷 عامل — منتجات وعروض فقط',
               style: TextStyle(
                 color:
-                    isPartner ? const Color(0xFF3D6B5E) : Colors.orange[800],
+                    isPartner ? const Color(0xFF5E35B1) : Colors.orange[800],
                 fontSize: 11,
                 fontWeight: FontWeight.bold,
               ),
@@ -280,7 +406,6 @@ class _TeamManagementScreenState extends State<TeamManagementScreen> {
           ),
         ]),
         trailing: IconButton(
-          tooltip: 'إزالة',
           icon: const Icon(Icons.person_remove_outlined, color: Colors.red),
           onPressed: () => _confirmRemove(member),
         ),

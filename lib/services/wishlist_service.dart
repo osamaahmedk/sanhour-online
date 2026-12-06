@@ -1,12 +1,11 @@
 // lib/services/wishlist_service.dart
 // ✅ P0-5 Fix: البحث عن المستخدم يتم عبر Cloud Function (lookupUserPublicProfile) دون كشف مجموعة users
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cloud_functions/cloud_functions.dart';
+import 'worker_api_service.dart';
 import '../models/wishlist_collection_model.dart';
 
 class WishlistService {
   static final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-  static final FirebaseFunctions _functions = FirebaseFunctions.instance;
 
   // 1. إنشاء قائمة جديدة
   static Future<void> createCollection(WishlistCollection collection) async {
@@ -86,10 +85,8 @@ class WishlistService {
   // 6. البحث عن مستخدم عبر Cloud Function (lookupUserPublicProfile)
   static Future<String?> findUserIdByEmail(String email) async {
     try {
-      final callable = _functions.httpsCallable('lookupUserPublicProfile');
-      final res = await callable.call({'query': email.trim()});
-      final data = res.data;
-      if (data is Map && data['found'] == true && data['id'] != null) {
+      final data = await WorkerApiService.lookupUserPublicProfile(query: email.trim());
+      if (data['found'] == true && data['id'] != null) {
         return data['id'].toString();
       }
     } catch (_) {}

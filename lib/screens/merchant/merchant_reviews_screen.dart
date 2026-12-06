@@ -1,6 +1,6 @@
 // lib/screens/merchant/merchant_reviews_screen.dart
 // ✅ Pagination: cursor-based بـ pageSize=15 مع ScrollController + دعم تقييمات المنتجات والوضع الليلي
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
 import 'package:sanhour_online/models/review_model.dart';
@@ -271,34 +271,12 @@ class _MerchantReviewsScreenState extends State<MerchantReviewsScreen> {
             ],
             const Divider(),
             Text(review.comment, style: const TextStyle(fontSize: 15)),
-            if (review.images != null && review.images!.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              SizedBox(
-                height: 64,
-                child: ListView.builder(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: review.images!.length,
-                  itemBuilder: (_, idx) => Padding(
-                    padding: const EdgeInsetsDirectional.only(end: 8),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: CachedImage(
-                        imageUrl: review.images![idx],
-                        width: 64,
-                        height: 64,
-                        fit: BoxFit.cover,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
             const SizedBox(height: 10),
             if (isReplied)
               _buildReplySection(review, isDark)
             else
               Align(
-                alignment: AlignmentDirectional.bottomStart,
+                alignment: Alignment.bottomLeft,
                 child: TextButton.icon(
                   onPressed: () => _showReplyDialog(review),
                   icon: const Icon(Icons.reply, size: 18),
@@ -383,7 +361,7 @@ class _MerchantReviewsScreenState extends State<MerchantReviewsScreen> {
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF232927) : Colors.grey[100],
+          color: isDark ? const Color(0xFF252538) : Colors.grey[100],
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
               color: isDark ? Colors.white24 : Colors.grey[300]!)),
@@ -408,7 +386,7 @@ class _MerchantReviewsScreenState extends State<MerchantReviewsScreen> {
                 onTap: () => _showReplyDialog(review),
                 child: const Text('تعديل الرد',
                     style:
-                        TextStyle(color: Color(0xFF3D6B5E), fontSize: 12)),
+                        TextStyle(color: Color(0xFF5E35B1), fontSize: 12)),
               ),
             ],
           ),

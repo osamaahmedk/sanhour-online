@@ -2,7 +2,7 @@
 // ✅ تاب طلبات الخدمات: عرض + تقديم عروض + قبول + أرشيف التعاملات + فلاتر ترتيب فعالة
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/service_request_model.dart';
@@ -111,7 +111,7 @@ class _ServiceRequestsTabScreenState extends State<ServiceRequestsTabScreen> {
 
     return Scaffold(
       backgroundColor:
-          isDark ? const Color(0xFF121514) : const Color(0xFFF7F7F5),
+          isDark ? const Color(0xFF0E0E1A) : const Color(0xFFF8F7FF),
       floatingActionButton: Column(
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
@@ -119,7 +119,7 @@ class _ServiceRequestsTabScreenState extends State<ServiceRequestsTabScreen> {
             FloatingActionButton(
               heroTag: 'provider',
               mini: true,
-              backgroundColor: const Color(0xFF3D6B5E),
+              backgroundColor: Colors.teal,
               foregroundColor: Colors.white,
               tooltip: 'تسجيلي كمزوّد خدمة',
               onPressed: () => Navigator.push(
@@ -148,7 +148,7 @@ class _ServiceRequestsTabScreenState extends State<ServiceRequestsTabScreen> {
             },
             icon: const Icon(Icons.add),
             label: const Text('طلب خدمة'),
-            backgroundColor: Color(0xFF3D6B5E),
+            backgroundColor: const Color(0xFF5E35B1),
             foregroundColor: Colors.white,
           ),
         ],
@@ -184,7 +184,7 @@ class _ServiceRequestsTabScreenState extends State<ServiceRequestsTabScreen> {
                     builder: (_) => const MyServiceHistoryScreen()),
               ),
               child: Container(
-                margin: const EdgeInsetsDirectional.fromSTEB(12, 4, 12, 4),
+                margin: const EdgeInsets.fromLTRB(12, 4, 12, 4),
                 padding:
                     const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 decoration: BoxDecoration(
@@ -210,37 +210,23 @@ class _ServiceRequestsTabScreenState extends State<ServiceRequestsTabScreen> {
           Expanded(
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator())
-                : RefreshIndicator(
-                    color: const Color(0xFF3D6B5E),
-                    onRefresh: () async {
-                      _listen();
-                      await Future.delayed(const Duration(milliseconds: 350));
-                    },
-                    child: requests.isEmpty
-                        ? ListView(
-                            physics: const AlwaysScrollableScrollPhysics(),
-                            children: [
-                              const SizedBox(height: 80),
-                              _buildEmpty(),
-                            ],
-                          )
-                        : ListView(
-                            physics: const AlwaysScrollableScrollPhysics(),
-                            padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 12, 80),
-                            children: [
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 8),
-                                child: Text(
-                                  '${requests.length} طلب مفتوح',
-                                  style: TextStyle(
-                                      color: Colors.grey[500], fontSize: 12),
-                                ),
-                              ),
-                              ...requests.map((r) => _buildRequestCard(r, isDark)),
-                              const AppFooter(),
-                            ],
+                : requests.isEmpty
+                    ? _buildEmpty()
+                    : ListView(
+                        padding: const EdgeInsets.fromLTRB(12, 8, 12, 80),
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: Text(
+                              '${requests.length} طلب مفتوح',
+                              style: TextStyle(
+                                  color: Colors.grey[500], fontSize: 12),
+                            ),
                           ),
-                  ),
+                          ...requests.map((r) => _buildRequestCard(r, isDark)),
+                          const AppFooter(),
+                        ],
+                      ),
           ),
         ],
       ),
@@ -249,7 +235,7 @@ class _ServiceRequestsTabScreenState extends State<ServiceRequestsTabScreen> {
 
   Widget _buildCategoryFilter(bool isDark) {
     return Container(
-      padding: const EdgeInsetsDirectional.fromSTEB(12, 4, 12, 8),
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
       child: SizedBox(
         height: 34,
         child: ListView(
@@ -268,12 +254,12 @@ class _ServiceRequestsTabScreenState extends State<ServiceRequestsTabScreen> {
               },
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 150),
-                margin: const EdgeInsetsDirectional.only(end: 6),
+                margin: const EdgeInsets.only(left: 6),
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
                   color: isSelected
-                      ? const Color(0xFF3D6B5E)
+                      ? const Color(0xFF5E35B1)
                       : (isDark ? Colors.grey[800] : Colors.grey[100]),
                   borderRadius: BorderRadius.circular(20),
                   border: isSelected
@@ -308,7 +294,7 @@ class _ServiceRequestsTabScreenState extends State<ServiceRequestsTabScreen> {
       margin: const EdgeInsets.only(bottom: 14),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       elevation: 2,
-      color: isDark ? const Color(0xFF1B201E) : Colors.white,
+      color: isDark ? const Color(0xFF1E1E2E) : Colors.white,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -405,7 +391,7 @@ class _ServiceRequestsTabScreenState extends State<ServiceRequestsTabScreen> {
                       icon: const Icon(Icons.list_alt, size: 16),
                       label: Text('عرض العروض (${req.bidsCount})'),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF3D6B5E),
+                        backgroundColor: const Color(0xFF5E35B1),
                         foregroundColor: Colors.white,
                         shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(8)),
@@ -420,7 +406,7 @@ class _ServiceRequestsTabScreenState extends State<ServiceRequestsTabScreen> {
                       icon: const Icon(Icons.price_check, size: 16),
                       label: const Text('تقديم عرض سعر'),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF3D6B5E),
+                        backgroundColor: Colors.teal,
                         foregroundColor: Colors.white,
                         shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(8)),
@@ -516,11 +502,11 @@ class _ServiceRequestsTabScreenState extends State<ServiceRequestsTabScreen> {
           borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheetState) => Padding(
-          padding: EdgeInsetsDirectional.only(
+          padding: EdgeInsets.only(
             bottom: MediaQuery.of(ctx).viewInsets.bottom,
             top: 20,
-            start: 20,
-            end: 20,
+            left: 20,
+            right: 20,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -590,9 +576,6 @@ class _ServiceRequestsTabScreenState extends State<ServiceRequestsTabScreen> {
                             });
 
                             await _db.collection('notifications').add({
-                              'title': '💰 عرض جديد على طلبك!',
-                              'body':
-                                  '${user.name} قدّم عرضاً بـ ${price.toStringAsFixed(0)} جنيه',
                               'type': 'new_bid',
                               'targetUserId': req.clientId,
                               'fromUserId': user.id,
@@ -600,6 +583,8 @@ class _ServiceRequestsTabScreenState extends State<ServiceRequestsTabScreen> {
                                 'route': 'service_request:${req.id}',
                                 'requestId': req.id,
                                 'channel': 'user_favorites',
+                                'providerName': user.name,
+                                'price': price.toStringAsFixed(0),
                               },
                               'isRead': false,
                               'createdAt': FieldValue.serverTimestamp(),
@@ -621,7 +606,7 @@ class _ServiceRequestsTabScreenState extends State<ServiceRequestsTabScreen> {
                           }
                         },
                   style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF3D6B5E),
+                      backgroundColor: Colors.teal,
                       foregroundColor: Colors.white),
                   child: isSubmitting
                       ? const SizedBox(
@@ -696,7 +681,7 @@ class _BidsListScreen extends StatelessWidget {
         title: Text('عروض: ${request.title}',
             style:
                 const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-        backgroundColor: Color(0xFF3D6B5E),
+        backgroundColor: const Color(0xFF5E35B1),
         foregroundColor: Colors.white,
       ),
       body: StreamBuilder<QuerySnapshot>(
@@ -754,13 +739,13 @@ class _BidsListScreen extends StatelessWidget {
               CircleAvatar(
                 radius: 20,
                 backgroundColor:
-                    const Color(0xFF3D6B5E).withValues(alpha: 0.12),
+                    const Color(0xFF5E35B1).withValues(alpha: 0.12),
                 child: Text(
                   bid.providerName.isNotEmpty
                       ? bid.providerName.substring(0, 1).toUpperCase()
                       : 'م',
                   style: const TextStyle(
-                      color: Color(0xFF3D6B5E),
+                      color: Color(0xFF5E35B1),
                       fontWeight: FontWeight.bold),
                 ),
               ),
@@ -775,7 +760,7 @@ class _BidsListScreen extends StatelessWidget {
                     Text(
                       'عرض سعر: ${bid.offeredPrice.toStringAsFixed(0)} جنيه',
                       style: const TextStyle(
-                          color: Color(0xFF3D6B5E),
+                          color: Color(0xFF5E35B1),
                           fontWeight: FontWeight.bold,
                           fontSize: 14),
                     ),
@@ -854,7 +839,7 @@ class _BidsListScreen extends StatelessWidget {
                         icon: const Icon(Icons.message, size: 15),
                         label: const Text('واتساب'),
                         style: OutlinedButton.styleFrom(
-                            foregroundColor: Color(0xFF25D366),
+                            foregroundColor: const Color(0xFF25D366),
                             side: const BorderSide(
                                 color: Color(0xFF25D366))),
                       ),
@@ -928,8 +913,6 @@ class _BidsListScreen extends StatelessWidget {
     if (others.docs.isNotEmpty) await rejectBatch.commit();
 
     await db.collection('notifications').add({
-      'title': '🎉 تم قبول عرضك!',
-      'body': 'صاحب الطلب وافق على عرضك. تحقق من معلومات التواصل.',
       'type': 'bid_accepted',
       'targetUserId': bid.providerId,
       'fromUserId': senderId,

@@ -372,7 +372,8 @@ service cloud.firestore {
         && request.resource.data.rating is number
         && request.resource.data.rating >= 1
         && request.resource.data.rating <= 5
-        && (!('comment' in request.resource.data) || (request.resource.data.comment is string && request.resource.data.comment.size() <= 2000)))
+        && (!('comment' in request.resource.data) || (request.resource.data.comment is string && request.resource.data.comment.size() <= 2000))
+        && (!('images' in request.resource.data) || (request.resource.data.images is list && request.resource.data.images.size() == 0)))
         || isAdmin();
       allow update: if (hasSessionIdentity() && resource.data.userId == appUid()
           && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['id', 'userId', 'targetId', 'targetType', 'shopId', 'reply', 'repliedAt', 'hasReply'])
@@ -503,15 +504,11 @@ service cloud.firestore {
       allow read: if (hasSessionIdentity() && resource.data.targetUserId == appUid()) || isModerator();
       allow create: if isModerator()
         || (hasSessionIdentity()
-          && request.resource.data.keys().hasOnly(['title', 'body', 'type', 'targetUserId', 'fromUserId', 'data', 'isRead', 'createdAt'])
-          && request.resource.data.keys().hasAll(['title', 'body', 'type', 'targetUserId', 'fromUserId', 'isRead', 'createdAt'])
+          && request.resource.data.keys().hasOnly(['type', 'targetUserId', 'fromUserId', 'data', 'isRead', 'createdAt'])
+          && request.resource.data.keys().hasAll(['type', 'targetUserId', 'fromUserId', 'isRead', 'createdAt'])
           && request.resource.data.fromUserId == appUid()
           && request.resource.data.targetUserId is string
           && request.resource.data.targetUserId.size() > 0
-          && request.resource.data.title is string
-          && request.resource.data.title.size() <= 200
-          && request.resource.data.body is string
-          && request.resource.data.body.size() <= 1000
           && request.resource.data.targetUserId != appUid()
           && request.resource.data.type in [
             'collection_invite',
@@ -521,6 +518,7 @@ service cloud.firestore {
             'new_review',
             'shop_team_invite'
           ]
+          && (!('data' in request.resource.data) || request.resource.data.data is map)
           && request.resource.data.isRead == false
           && request.resource.data.createdAt == request.time);
       allow update: if hasSessionIdentity()

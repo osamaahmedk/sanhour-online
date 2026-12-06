@@ -3,7 +3,7 @@
 // ✅ عرض كل الإعلانات (نشطة + منتهية) للأدمن عبر AdService.getAllAds()
 // ✅ دعم تعديل الإعلان بالكامل (نص، صور، أماكن الظهور، المدة، الإجراء عند الضغط)
 import 'dart:io';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
 import '../../models/ad_model.dart';
@@ -122,7 +122,7 @@ class _AdminAdsTabState extends State<AdminAdsTab> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF121514) : Colors.grey[100],
+      backgroundColor: isDark ? const Color(0xFF0E0E1A) : Colors.grey[100],
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => Navigator.push(
           context,
@@ -133,7 +133,7 @@ class _AdminAdsTabState extends State<AdminAdsTab> {
         ),
         icon: const Icon(Icons.add),
         label: const Text('إعلان جديد'),
-        backgroundColor: Color(0xFF3D6B5E),
+        backgroundColor: const Color(0xFF5E35B1),
         foregroundColor: Colors.white,
       ),
       body: _isLoading
@@ -203,7 +203,7 @@ class _AdminAdsTabState extends State<AdminAdsTab> {
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1B201E) : Colors.white,
+          color: isDark ? const Color(0xFF1E1E2E) : Colors.white,
           borderRadius: BorderRadius.circular(12),
           boxShadow: [
             BoxShadow(
@@ -230,105 +230,13 @@ class _AdminAdsTabState extends State<AdminAdsTab> {
     );
   }
 
-  Future<void> _reviewVideoAd(AdModel ad) async {
-    bool hasMusic = false;
-    bool hasWomen = false;
-    final noteCtrl = TextEditingController();
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('مراجعة إعلان الفيديو 🎬'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              CheckboxListTile(
-                title: const Text('يحتوي على موسيقى (يرفض تلقائياً)'),
-                value: hasMusic,
-                onChanged: (v) => setDialogState(() => hasMusic = v ?? false),
-              ),
-              CheckboxListTile(
-                title: const Text('يحتوي على ظهور نساء (يرفض تلقائياً)'),
-                value: hasWomen,
-                onChanged: (v) => setDialogState(() => hasWomen = v ?? false),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: noteCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'ملاحظة المراجعة (اختياري)',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('إلغاء'),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text((hasMusic || hasWomen)
-                  ? 'رفض الإعلان'
-                  : 'موافقة على الفيديو'),
-            ),
-          ],
-        ),
-      ),
-    );
-
-    if (confirmed == true) {
-      await AdService.approveVideoAd(
-        adId: ad.id,
-        hasMusic: hasMusic,
-        hasWomenAppearance: hasWomen,
-        adminNote:
-            noteCtrl.text.trim().isEmpty ? null : noteCtrl.text.trim(),
-      );
-      _loadAds();
-    }
-    noteCtrl.dispose();
-  }
-
-  Future<void> _activatePaidVideoAd(AdModel ad) async {
-    await AdService.activateAdAfterPayment(ad.id, ad.shopId ?? '');
-    _loadAds();
-  }
-
   Widget _buildAdCard(AdModel ad, bool isDark) {
-    return Column(
-      children: [
-        AdminAdCard(
-          ad: ad,
-          isDark: isDark,
-          onToggle: () => _toggleAdStatus(ad),
-          onEdit: () => _editAd(ad),
-          onDelete: () => _deleteAd(ad.id),
-        ),
-        if (ad.isVideo)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                TextButton.icon(
-                  onPressed: () => _reviewVideoAd(ad),
-                  icon: const Icon(Icons.fact_check_outlined, size: 18),
-                  label: const Text('مراجعة محتوى الفيديو'),
-                ),
-                const SizedBox(width: 8),
-                ElevatedButton.icon(
-                  onPressed:
-                      ad.isActive ? null : () => _activatePaidVideoAd(ad),
-                  icon: const Icon(Icons.payments_outlined, size: 18),
-                  label: const Text('تفعيل بعد الدفع'),
-                ),
-              ],
-            ),
-          ),
-      ],
+    return AdminAdCard(
+      ad: ad,
+      isDark: isDark,
+      onToggle: () => _toggleAdStatus(ad),
+      onEdit: () => _editAd(ad),
+      onDelete: () => _deleteAd(ad.id),
     );
   }
 }
@@ -361,7 +269,7 @@ class AdminAdCard extends StatelessWidget {
     return Card(
       margin: const EdgeInsets.only(bottom: 14),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      color: isDark ? const Color(0xFF1B201E) : Colors.white,
+      color: isDark ? const Color(0xFF1E1E2E) : Colors.white,
       elevation: 2,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -376,20 +284,6 @@ class AdminAdCard extends StatelessWidget {
                   child: CachedImage(imageUrl: imgUrl, fit: BoxFit.cover),
                 ),
               ),
-              if (ad.isVideo)
-                Positioned.fill(
-                  child: Center(
-                    child: Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.55),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(Icons.play_arrow_rounded,
-                          color: Colors.white, size: 32),
-                    ),
-                  ),
-                ),
               if (ad.imageUrls.length > 1)
                 Positioned(
                   top: 8,
@@ -686,13 +580,13 @@ class _AdFormScreenState extends State<_AdFormScreen> {
 
     return Scaffold(
       backgroundColor:
-          isDark ? const Color(0xFF121514) : const Color(0xFFF7F7F5),
+          isDark ? const Color(0xFF0E0E1A) : const Color(0xFFF8F7FF),
       appBar: AppBar(
         title: Text(
           isEditing ? 'تعديل الإعلان' : 'إضافة إعلان جديد',
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
-        backgroundColor: Color(0xFF3D6B5E),
+        backgroundColor: const Color(0xFF5E35B1),
         foregroundColor: Colors.white,
         actions: [
           TextButton(
@@ -738,7 +632,7 @@ class _AdFormScreenState extends State<_AdFormScreen> {
                 value: _overallImageProgress,
                 minHeight: 8,
                 backgroundColor: Colors.grey.shade200,
-                color: const Color(0xFF3D6B5E),
+                color: const Color(0xFF5E35B1),
               ),
             ),
             const SizedBox(height: 6),
@@ -747,7 +641,7 @@ class _AdFormScreenState extends State<_AdFormScreen> {
                 'جارٍ رفع الصور... ${(_overallImageProgress * 100).round()}%',
                 style: const TextStyle(
                     fontSize: 12,
-                    color: Color(0xFF3D6B5E),
+                    color: Color(0xFF5E35B1),
                     fontWeight: FontWeight.w600),
               ),
             ),
@@ -776,7 +670,7 @@ class _AdFormScreenState extends State<_AdFormScreen> {
               contentPadding: EdgeInsets.zero,
               title: Text(e.value),
               value: selected,
-              activeColor: const Color(0xFF3D6B5E),
+              activeColor: const Color(0xFF5E35B1),
               onChanged: (v) {
                 setState(() {
                   if (v == true) {
@@ -874,7 +768,7 @@ class _AdFormScreenState extends State<_AdFormScreen> {
         style: const TextStyle(
           fontWeight: FontWeight.w600,
           fontSize: 14,
-          color: Color(0xFF3D6B5E),
+          color: Color(0xFF5E35B1),
         ),
       );
 }

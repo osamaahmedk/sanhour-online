@@ -4,7 +4,7 @@
 import 'dart:developer' as developer;
 import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cloud_functions/cloud_functions.dart';
+import 'worker_api_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:sanhour_online/services/product_service.dart';
 import '../models/category_model.dart';
@@ -16,7 +16,6 @@ import 'media_upload_service.dart';
 class ShopService {
   static final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   static final FirebaseAuth _auth = FirebaseAuth.instance;
-  static final FirebaseFunctions _functions = FirebaseFunctions.instance;
 
   // =========================================================
   // 1. جلب المحلات
@@ -118,34 +117,22 @@ class ShopService {
       throw Exception('كود التفعيل غير صحيح أو مستخدم مسبقاً.');
     }
     try {
-      final callable = _functions.httpsCallable('checkActivationCode');
-      final res = await callable.call({
-        'code': normalized,
-        'expectedType': _shopActivationType,
-      });
-      final data = res.data;
-      if (data is! Map || data['valid'] != true) {
-        final msg = (data is Map ? data['message']?.toString() : null) ??
+      final data = await WorkerApiService.checkActivationCode(
+        code: normalized,
+        expectedType: _shopActivationType,
+      );
+      if (data['valid'] != true) {
+        final msg = data['message']?.toString() ??
             'كود التفعيل غير صحيح أو مستخدم مسبقاً.';
         throw Exception(msg);
       }
-    } on FirebaseFunctionsException catch (e) {
-      throw Exception(e.message ?? 'كود التفعيل غير صحيح أو مستخدم مسبقاً.');
+    } on WorkerApiException catch (e) {
+      throw Exception(e.message);
     }
   }
 
   static Future<void> _requireAdmin(String uid) async {
-    final email = _auth.currentUser?.email ?? '';
-    if (email == 'u201008908728@users.sanhour.online' ||
-        email == '+201008908728@users.sanhour.online' ||
-        email == 'admin@sanhour.com') {
-      return;
-    }
-    final snap = await _firestore
-        .collection('users')
-        .doc(uid)
-        .get()
-        .timeout(const Duration(seconds: 10));
+    final snap = await _firestore.collection('users').doc(uid).get();
     final role = snap.data()?['userType'];
     if (role != 'admin' && role != 'super_admin' && role != 'moderator') {
       throw Exception('إنشاء محل بدون كود تفعيل متاح للإدارة فقط.');
@@ -167,10 +154,8 @@ class ShopService {
         looksLikePhone ? AppConstants.normalizePhoneToE164(digits) : digits;
 
     try {
-      final callable = _functions.httpsCallable('lookupUserPublicProfile');
-      final res = await callable.call({'query': clean});
-      final data = res.data;
-      if (data is Map && data['found'] == true && data['id'] != null) {
+      final data = await WorkerApiService.lookupUserPublicProfile(query: clean);
+      if (data['found'] == true && data['id'] != null) {
         final foundId = data['id'].toString();
         return {'ownerId': foundId, 'pendingOwnerPhone': null};
       }
@@ -246,65 +231,18 @@ class ShopService {
       shopData.remove('activationCode');
       shopData.remove('createdAt');
 
-      String createdShopId;
-      try {
-        final callable = _functions.httpsCallable('createShopWithCode');
-        final res = await callable.call({
-          'shopData': shopData,
-          'adminBypass': adminBypass,
-          if (activationCode != null)
-            'activationCode': activationCode.trim().toUpperCase(),
-          if (targetOwnerIdentifier != null)
-            'targetOwnerIdentifier': targetOwnerIdentifier,
-        }).timeout(const Duration(seconds: 15));
+      final data = await WorkerApiService.createShopWithCode({
+        'shopData': shopData,
+        'adminBypass': adminBypass,
+        if (activationCode != null) 'activationCode': activationCode.trim().toUpperCase(),
+        if (targetOwnerIdentifier != null)
+          'targetOwnerIdentifier': targetOwnerIdentifier,
+      });
 
-        final data = res.data;
-        if (data is! Map || data['success'] != true || data['shopId'] == null) {
-          throw Exception('تعذّر إنشاء المحل.');
-        }
-        createdShopId = data['shopId'].toString();
-      } catch (fnErr) {
-        if (!adminBypass) rethrow;
-        // ✅ Fallback آمن للأدمن فقط عند عدم نشر Cloud Functions بعد (مسموح في firestore.rules لـ manageShops)
-        developer.log(
-          'createShopWithCode fallback to direct Firestore for admin: $fnErr',
-          name: 'ShopService',
-        );
-        final assignment = (targetOwnerIdentifier != null &&
-                targetOwnerIdentifier.trim().isNotEmpty)
-            ? await resolveOwnerAssignment(targetOwnerIdentifier)
-            : {'ownerId': ownerId, 'pendingOwnerPhone': null};
-        final directRef = _firestore.collection('shops').doc();
-        final payload = <String, dynamic>{
-          ...shopData,
-          'id': directRef.id,
-          'ownerId': assignment['ownerId'] ?? ownerId,
-          if (assignment['pendingOwnerPhone'] != null)
-            'pendingOwnerPhone': assignment['pendingOwnerPhone'],
-          'isSuspended': false,
-          'isVisible': true,
-          'isActive': true,
-          'rating': 0.0,
-          'reviewCount': 0,
-          'views': 0,
-          'favoriteCount': 0,
-          'createdAt': FieldValue.serverTimestamp(),
-          'updatedAt': FieldValue.serverTimestamp(),
-        };
-        for (var attempt = 1; attempt <= 3; attempt++) {
-          try {
-            await directRef.set(payload).timeout(const Duration(seconds: 15));
-            break;
-          } on FirebaseException catch (fe) {
-            final transient = fe.code == 'unavailable' ||
-                fe.code == 'deadline-exceeded' ||
-                fe.code == 'aborted';
-            if (!transient || attempt == 3) rethrow;
-            await Future.delayed(Duration(milliseconds: 700 * attempt));
-          }
-        }
-        createdShopId = directRef.id;
+      if (data['success'] != true || data['shopId'] == null) {
+        throw Exception('تعذّر إنشاء المحل.');
       }
+      final createdShopId = data['shopId'].toString();
 
       if (adminBypass) {
         await AuditLogService.log(
@@ -374,7 +312,7 @@ class ShopService {
   }
 
   // =========================================================
-  // 3.5. معرض وسائط المحل (صور + فيديوهات)
+  // 3.5. معرض صور المحل (صور فقط)
   // =========================================================
 
   static Future<void> updateShopMedia({
@@ -382,10 +320,8 @@ class ShopService {
     required List<String> keptUrls,
     required List<String> keptTypes,
     required List<File> newImages,
-    required List<File> newVideos,
     List<String> removedUrls = const [],
     void Function(int index, double fraction)? onImageProgress,
-    void Function(int index, double fraction)? onVideoProgress,
   }) async {
     final newImageUrls =
         await Future.wait(List.generate(newImages.length, (i) {
@@ -399,23 +335,10 @@ class ShopService {
       );
     }));
 
-    final newVideoUrls =
-        await Future.wait(List.generate(newVideos.length, (i) {
-      return MediaUploadService.uploadFile(
-        file: newVideos[i],
-        folder: 'shop_media_videos',
-        kind: MediaKind.video,
-        onProgress: onVideoProgress == null
-            ? null
-            : (p) => onVideoProgress(i, p.fraction),
-      );
-    }));
-
-    final mediaUrls = [...keptUrls, ...newImageUrls, ...newVideoUrls];
+    final mediaUrls = [...keptUrls, ...newImageUrls];
     final mediaTypes = [
       ...keptTypes,
       ...List.filled(newImageUrls.length, 'image'),
-      ...List.filled(newVideoUrls.length, 'video'),
     ];
 
     await _firestore.collection('shops').doc(shopId).update({
@@ -496,7 +419,6 @@ class ShopService {
         final snap = await _firestore
             .collection('shops')
             .where(FieldPath.documentId, whereIn: chunk)
-            .where('isSuspended', isEqualTo: false)
             .get();
         results.addAll(snap.docs.map((d) => Shop.fromMap(d.data(), d.id)));
       } catch (e) {

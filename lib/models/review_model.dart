@@ -59,9 +59,7 @@ class Review {
       repliedAt: data['repliedAt'] != null
           ? DateParser.parse(data['repliedAt'])
           : null,
-      images: data['images'] != null
-          ? List<String>.from(data['images'] as List)
-          : null,
+      images: null,
       userName: data['userName'] as String?,
       userImage: data['userImage'] as String?,
       targetName: data['targetName'] as String?,
@@ -80,7 +78,6 @@ class Review {
       'createdAt': FieldValue.serverTimestamp(),
       'reply': reply,
       'repliedAt': repliedAt != null ? Timestamp.fromDate(repliedAt!) : null,
-      'images': images,
       'userName': userName,
       'userImage': userImage,
       'targetName': targetName,

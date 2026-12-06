@@ -3,7 +3,6 @@ name: Deploy Firestore Rules & Indexes
 on:
   push:
     branches:
-      - main
       - gemini-branch
     paths:
       - 'firestore.rules'

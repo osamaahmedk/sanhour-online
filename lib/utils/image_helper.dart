@@ -3,18 +3,10 @@
 // السبب الجذري: image_cropper تحتاج إعداداً خاصاً في AndroidManifest (FileProvider)
 // الحل: إذا فشل القص، نعيد الصورة الخام بدلاً من إيقاف التطبيق
 //
-// ✅ نظام الميديا الاحترافي — إضافات هذا الإصدار:
-// - pickVideo(): اختيار فيديو مع تحقق من الحجم والمدة قبل الإرجاع (لا كراش
-//   عند اختيار فيديو ضخم — رسالة عربية واضحة بدلاً من ذلك).
-// - getVideoDuration(): قراءة مدة الفيديو بأمان (يُؤبِّد الـ controller دائماً).
-// - formatDuration(): تنسيق المدة كـ "م:ث" للعرض في الواجهة.
-// - showMediaSourcePicker(): نافذة اختيار موحَّدة (صورة/فيديو × كاميرا/معرض).
 import 'dart:io';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:image_cropper/image_cropper.dart';
-import 'package:video_player/video_player.dart';
-import '../services/media_upload_service.dart';
 
 /// نسب الأبعاد لكل نوع محتوى
 enum ImageRatio {
@@ -22,17 +14,10 @@ enum ImageRatio {
   cover, // 3:2  — غلاف المحل (مثل غلاف فيسبوك)
   wideAd, // 16:9 — إعلان الرئيسية (أفقي)
   tallAd, // 9:16 — إعلان شاشة البدء والإعلانات (طولي)
-  reel, // 9:16 — فيديو ريلز
+  reel, // 9:16 — طولي
   wide, // 16:9 — generic wide
   portrait, // 3:4
   free,
-}
-
-/// نتيجة اختيار مصدر الوسائط من [ImageHelper.showMediaSourcePicker]
-class MediaPickChoice {
-  final ImageSource source;
-  final bool isVideo;
-  const MediaPickChoice({required this.source, required this.isVideo});
 }
 
 class ImageHelper {
@@ -154,107 +139,6 @@ class ImageHelper {
   }
 
   // ════════════════════════════════════════════════════════════════════
-  // ── الفيديو ──────────────────────────────────────────────────────────
-  // ════════════════════════════════════════════════════════════════════
-
-  /// اختيار فيديو مع تحقق كامل من الحجم والمدة قبل الإرجاع.
-  ///
-  /// لو تجاوز الفيديو الحدود المسموحة (الحجم من [MediaUploadService]،
-  /// والمدة من [maxDurationSeconds])، يُعرَض تنبيه عربي واضح ويُعاد `null`
-  /// بدلاً من تمرير ملف غير صالح للرفع (وهو ما كان يسبب الكراش سابقاً).
-  static Future<File?> pickVideo({
-    required BuildContext context,
-    ImageSource source = ImageSource.gallery,
-    int maxDurationSeconds = MediaUploadService.defaultMaxVideoSeconds,
-  }) async {
-    try {
-      final XFile? picked = await _picker.pickVideo(
-        source: source,
-        maxDuration: Duration(seconds: maxDurationSeconds),
-      );
-      if (picked == null) return null;
-
-      final file = File(picked.path);
-
-      // ✅ تحقق من وجود الملف فعلياً (بعض المنصات تُعيد مساراً غير صالح
-      // في حالات نادرة مثل إلغاء الكاميرا أثناء المعالجة)
-      if (!await file.exists()) {
-        if (context.mounted) {
-          _showErrorSnackbar(context, 'تعذّر الوصول إلى الفيديو المحدد.');
-        }
-        return null;
-      }
-
-      // ✅ تحقق من الحجم محلياً قبل أي محاولة رفع
-      final length = await file.length();
-      if (length <= 0) {
-        if (context.mounted) {
-          _showErrorSnackbar(context, 'الفيديو المحدد فاضي أو تالف.');
-        }
-        return null;
-      }
-      if (length > MediaUploadService.maxVideoBytes) {
-        final limitMb =
-            (MediaUploadService.maxVideoBytes / (1024 * 1024)).toStringAsFixed(0);
-        final actualMb = (length / (1024 * 1024)).toStringAsFixed(1);
-        if (context.mounted) {
-          _showErrorSnackbar(
-            context,
-            'حجم الفيديو كبير جداً ($actualMb MB). الحد الأقصى $limitMb MB.',
-          );
-        }
-        return null;
-      }
-
-      // ✅ تحقق احتياطي من المدة — maxDuration في image_picker قد لا يُطبَّق
-      // على كل المنصات بنفس الصرامة، فنتحقق بأنفسنا أيضاً
-      final duration = await getVideoDuration(file);
-      if (duration != null && duration.inSeconds > maxDurationSeconds + 2) {
-        if (context.mounted) {
-          _showErrorSnackbar(
-            context,
-            'مدة الفيديو طويلة جداً (${formatDuration(duration)}). '
-            'الحد الأقصى ${formatDuration(Duration(seconds: maxDurationSeconds))}.',
-          );
-        }
-        return null;
-      }
-
-      return file;
-    } catch (e) {
-      debugPrint('ImageHelper.pickVideo error: $e');
-      if (context.mounted) {
-        _showErrorSnackbar(context, 'تعذّر تحديد الفيديو. تحقق من الصلاحيات.');
-      }
-      return null;
-    }
-  }
-
-  /// قراءة مدة فيديو من ملف محلي بأمان — يُؤبِّد الـ controller دائماً
-  /// حتى لو فشلت التهيئة، لمنع تسريب موارد المُشغِّل (memory leak).
-  static Future<Duration?> getVideoDuration(File file) async {
-    VideoPlayerController? controller;
-    try {
-      controller = VideoPlayerController.file(file);
-      await controller.initialize().timeout(const Duration(seconds: 8));
-      return controller.value.duration;
-    } catch (e) {
-      debugPrint('ImageHelper.getVideoDuration error: $e');
-      return null;
-    } finally {
-      // ✅ التأبيد في finally يضمن التحرير دائماً — نجح التهيئة أو فشلت
-      await controller?.dispose();
-    }
-  }
-
-  /// تنسيق مدة لعرضها كـ "م:ث" مثل "1:24"
-  static String formatDuration(Duration d) {
-    final minutes = d.inMinutes;
-    final seconds = d.inSeconds % 60;
-    return '$minutes:${seconds.toString().padLeft(2, '0')}';
-  }
-
-  // ════════════════════════════════════════════════════════════════════
   // ── نوافذ اختيار المصدر ─────────────────────────────────────────────
   // ════════════════════════════════════════════════════════════════════
 
@@ -311,116 +195,6 @@ class ImageHelper {
     );
   }
 
-  /// نافذة اختيار موحَّدة للصور والفيديو معاً.
-  ///
-  /// تُعيد [MediaPickChoice] تحدد المصدر (كاميرا/معرض) ونوع الوسيط
-  /// (صورة/فيديو)، أو `null` إذا أُلغيت. تُستخدَم في أي مكان يحتاج رفع
-  /// صور وفيديوهات معاً (مثل معرض وسائط المحل).
-  static Future<MediaPickChoice?> showMediaSourcePicker(
-    BuildContext context, {
-    bool allowVideo = true,
-  }) async {
-    return showModalBottomSheet<MediaPickChoice>(
-      context: context,
-      shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (_) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                      color: Colors.grey[300],
-                      borderRadius: BorderRadius.circular(2)),
-                ),
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'إضافة صورة',
-                style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF5E35B1)),
-              ),
-              const SizedBox(height: 10),
-              Row(children: [
-                Expanded(
-                  child: _sourceButton(
-                    context,
-                    icon: Icons.camera_alt,
-                    label: 'كاميرا',
-                    result: const MediaPickChoice(
-                        source: ImageSource.camera, isVideo: false),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _sourceButton(
-                    context,
-                    icon: Icons.photo_library,
-                    label: 'المعرض',
-                    result: const MediaPickChoice(
-                        source: ImageSource.gallery, isVideo: false),
-                  ),
-                ),
-              ]),
-              if (allowVideo) ...[
-                const SizedBox(height: 18),
-                const Text(
-                  'إضافة فيديو',
-                  style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF5E35B1)),
-                ),
-                const SizedBox(height: 10),
-                Row(children: [
-                  Expanded(
-                    child: _sourceButton(
-                      context,
-                      icon: Icons.videocam_outlined,
-                      label: 'تسجيل فيديو',
-                      result: const MediaPickChoice(
-                          source: ImageSource.camera, isVideo: true),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _sourceButton(
-                      context,
-                      icon: Icons.video_library_outlined,
-                      label: 'من المعرض',
-                      result: const MediaPickChoice(
-                          source: ImageSource.gallery, isVideo: true),
-                    ),
-                  ),
-                ]),
-                const SizedBox(height: 6),
-                Row(children: [
-                  Icon(Icons.info_outline, size: 13, color: Colors.grey.shade500),
-                  const SizedBox(width: 4),
-                  Expanded(
-                    child: Text(
-                      'الحد الأقصى للفيديو: ${MediaUploadService.defaultMaxVideoSeconds} ثانية، '
-                      '${(MediaUploadService.maxVideoBytes / (1024 * 1024)).toStringAsFixed(0)} MB',
-                      style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
-                    ),
-                  ),
-                ]),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   static Widget _sourceButton(
     BuildContext ctx, {
     required IconData icon,
@@ -464,15 +238,7 @@ class ImageHelper {
     await Future.delayed(const Duration(milliseconds: 400));
   }
 
-  static void _showErrorSnackbar(BuildContext ctx, String message) {
-    if (!ctx.mounted) return;
-    ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(
-      content: Text(message),
-      backgroundColor: Colors.red,
-      behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-    ));
-  }
+
 
   // ════════════════════════════════════════════════════════════════════
   // ── أبعاد القص ───────────────────────────────────────────────────────

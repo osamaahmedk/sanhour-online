@@ -2,7 +2,7 @@
 // ✅ P1-7 Fix: التحقق من كود رسوم إعلان الديلر وحرقه يتم عبر Cloud Functions (checkActivationCode & publishPaidDealerListing)
 import 'dart:math' show Random;
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cloud_functions/cloud_functions.dart';
+import 'worker_api_service.dart';
 import 'audit_log_service.dart';
 
 class DealerFeeCodeException implements Exception {
@@ -17,7 +17,6 @@ class DealerListingService {
   DealerListingService._();
 
   static final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-  static final FirebaseFunctions _functions = FirebaseFunctions.instance;
 
   static const String feeCodeType = 'dealer_listing_fee';
   static const int extraListingFee = 100;
@@ -50,20 +49,17 @@ class DealerListingService {
     if (normalized.isEmpty) throw _invalidCode;
 
     try {
-      final callable = _functions.httpsCallable('checkActivationCode');
-      final res = await callable.call({
-        'code': normalized,
-        'expectedType': feeCodeType,
-      });
-      final data = res.data;
-      if (data is! Map || data['valid'] != true) {
-        final msg = (data is Map ? data['message']?.toString() : null) ??
-            _invalidCode.userMessage;
+      final data = await WorkerApiService.checkActivationCode(
+        code: normalized,
+        expectedType: feeCodeType,
+      );
+      if (data['valid'] != true) {
+        final msg = data['message']?.toString() ?? _invalidCode.userMessage;
         throw DealerFeeCodeException(msg);
       }
       return _firestore.collection('activation_codes').doc(normalized);
-    } on FirebaseFunctionsException catch (e) {
-      throw DealerFeeCodeException(e.message ?? _invalidCode.userMessage);
+    } on WorkerApiException catch (e) {
+      throw DealerFeeCodeException(e.message);
     } catch (e) {
       if (e is DealerFeeCodeException) rethrow;
       throw _invalidCode;
@@ -77,17 +73,15 @@ class DealerListingService {
     required Map<String, dynamic> listing,
   }) async {
     try {
-      final callable = _functions.httpsCallable('publishPaidDealerListing');
-      final res = await callable.call({
+      final data = await WorkerApiService.publishPaidDealerListing({
         'code': codeRef.id,
         'listing': listing,
       });
-      final data = res.data;
-      if (data is! Map || data['success'] != true) {
+      if (data['success'] != true) {
         throw _invalidCode;
       }
-    } on FirebaseFunctionsException catch (e) {
-      throw DealerFeeCodeException(e.message ?? _invalidCode.userMessage);
+    } on WorkerApiException catch (e) {
+      throw DealerFeeCodeException(e.message);
     } catch (e) {
       if (e is DealerFeeCodeException) rethrow;
       throw _invalidCode;

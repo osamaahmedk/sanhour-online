@@ -1,13 +1,15 @@
 // lib/services/media_upload_service.dart
-// ✅ خدمة رفع موحَّدة للصور والفيديوهات — مركز كل منطق Firebase Storage.
+// ✅ خدمة رفع وحذف الصور عبر Cloudinary (خطة مجانية — بدون Firebase Storage وبدون فيديوهات)
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:developer' as developer;
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_storage/firebase_storage.dart';
+import 'package:http/http.dart' as http;
+import 'worker_api_service.dart';
 
-/// نوع الوسائط — يحدد حدود الحجم والـ contentType والمجلد الافتراضي
-enum MediaKind { image, video }
+/// نوع الوسائط (صور فقط)
+enum MediaKind { image }
 
 /// لقطة تقدم رفع ملف واحد
 class MediaUploadProgress {
@@ -21,11 +23,9 @@ class MediaUploadProgress {
     required this.totalBytes,
   });
 
-  /// النسبة من 0.0 إلى 1.0
   double get fraction =>
       totalBytes > 0 ? (bytesTransferred / totalBytes).clamp(0.0, 1.0) : 0.0;
 
-  /// النسبة كعدد صحيح من 0 إلى 100 — جاهزة للعرض المباشر
   int get percent => (fraction * 100).round();
 
   @override
@@ -33,7 +33,6 @@ class MediaUploadProgress {
       'MediaUploadProgress($fileName: $percent% — $bytesTransferred/$totalBytes)';
 }
 
-/// استثناء رفع برسالة عربية جاهزة للعرض في الواجهة مباشرةً
 class MediaUploadException implements Exception {
   final String userMessage;
   final Object? cause;
@@ -47,50 +46,30 @@ class MediaUploadException implements Exception {
 class MediaUploadService {
   MediaUploadService._();
 
-  static final FirebaseStorage _storage = FirebaseStorage.instance;
-  static String? _fallbackBucket;
+  static const String _cloudName = 'fg5jynsc';
+  static const String _uploadPreset = 'sanhour_unsigned';
+  static const String _uploadEndpoint =
+      'https://api.cloudinary.com/v1_1/$_cloudName/image/upload';
 
-  // ── حدود الحجم — تطابق storage.rules ────────────────────────────────────
   static const int maxImageBytes = 10 * 1024 * 1024; // 10MB
-  static const int maxVideoBytes = 100 * 1024 * 1024; // 100MB
-  static const int defaultMaxVideoSeconds = 90;
 
   static String _arabicErrorFor(Object error) {
-    if (error is FirebaseException) {
-      switch (error.code) {
-        case 'unauthorized':
-        case 'permission-denied':
-          return 'لا تملك صلاحية لرفع هذا الملف. تحقق من تسجيل الدخول.';
-        case 'canceled':
-          return 'تم إلغاء عملية الرفع.';
-        case 'object-not-found':
-          return 'تعذّر الوصول لمساحة تخزين الصور (تأكد من تفعيل Firebase Storage ومطابقة اسم الباكيت في لوحة Firebase).';
-        case 'quota-exceeded':
-          return 'تم تجاوز سعة التخزين المتاحة. تواصل مع الدعم.';
-        case 'unauthenticated':
-          return 'يجب تسجيل الدخول أولاً لرفع الملفات.';
-        case 'retry-limit-exceeded':
-        case 'unknown':
-        case 'network-request-failed':
-          return 'تعذّر الاتصال بالخادم. تحقق من اتصالك بالإنترنت وحاول مجدداً.';
-        default:
-          return 'حدث خطأ أثناء رفع الملف (${error.code}).';
-      }
-    }
+    if (error is MediaUploadException) return error.userMessage;
     final msg = error.toString();
     if (msg.contains('SocketException') ||
         msg.contains('Network') ||
-        msg.contains('Connection')) {
+        msg.contains('Connection') ||
+        msg.contains('ClientException')) {
       return 'تحقق من اتصالك بالإنترنت وحاول مجدداً.';
     }
     if (msg.contains('PathNotFoundException') ||
         msg.contains('No such file')) {
       return 'الملف المحدد غير موجود. حاول اختياره مرة أخرى.';
     }
-    return 'حدث خطأ غير متوقع أثناء رفع الملف. حاول مجدداً.';
+    return 'حدث خطأ غير متوقع أثناء رفع الصورة. حاول مجدداً.';
   }
 
-  static Future<void> _validateFile(File file, MediaKind kind) async {
+  static Future<int> _validateFile(File file) async {
     bool exists;
     try {
       exists = await file.exists();
@@ -106,30 +85,39 @@ class MediaUploadService {
     try {
       length = await file.length();
     } catch (e) {
-      throw MediaUploadException('تعذّر قراءة حجم الملف.', e);
+      throw MediaUploadException('تعذّر قراءة حجم الصورة.', e);
     }
-
     if (length <= 0) {
       throw const MediaUploadException('الملف المحدد فاضي أو تالف.');
     }
-
-    final limit = kind == MediaKind.video ? maxVideoBytes : maxImageBytes;
-    if (length > limit) {
-      final limitMb = (limit / (1024 * 1024)).toStringAsFixed(0);
+    if (length > maxImageBytes) {
+      final limitMb = (maxImageBytes / (1024 * 1024)).toStringAsFixed(0);
       final actualMb = (length / (1024 * 1024)).toStringAsFixed(1);
-      final kindLabel = kind == MediaKind.video ? 'الفيديو' : 'الصورة';
       throw MediaUploadException(
-          'حجم $kindLabel كبير جداً ($actualMb MB). الحد الأقصى $limitMb MB.');
+          'حجم الصورة كبير جداً ($actualMb MB). الحد الأقصى $limitMb MB.');
     }
+    return length;
   }
 
-  static String _safeFileName(File file, MediaKind kind) {
-    final ext = kind == MediaKind.video ? 'mp4' : 'jpg';
+  static String _safeFileName(File file) {
     final ts = DateTime.now().microsecondsSinceEpoch;
-    return '${ts}_$ext.$ext';
+    final lower = file.path.toLowerCase();
+    final ext = lower.endsWith('.png')
+        ? 'png'
+        : (lower.endsWith('.webp') ? 'webp' : 'jpg');
+    return '${ts}_img.$ext';
   }
 
-  /// دالة مساعدة مختصرة لرفع صورة واحدة مع نسبة تقدم مباشرة (0.0 → 1.0)
+  /// بناء مجلد يتضمن uid المستخدم لتأمين ملكية الحذف في Worker
+  static String _scopedFolder(String folder) {
+    final clean = folder.replaceAll(RegExp(r'^/+|/+$'), '');
+    final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+    if (uid.isNotEmpty) {
+      return 'sanhour/$clean/$uid';
+    }
+    return 'sanhour/$clean';
+  }
+
   static Future<String?> uploadImageWithProgress({
     required File file,
     required String folder,
@@ -151,70 +139,80 @@ class MediaUploadService {
     void Function(MediaUploadProgress progress)? onProgress,
     int maxRetries = 2,
   }) async {
-    await _validateFile(file, kind);
-
-    final name = fileName ?? _safeFileName(file, kind);
-    final path = '$folder/$name';
-    final contentType = kind == MediaKind.video ? 'video/mp4' : 'image/jpeg';
+    final fileSize = await _validateFile(file);
+    final name = fileName ?? _safeFileName(file);
+    final targetFolder = _scopedFolder(folder);
 
     int attempt = 0;
     while (true) {
       attempt++;
-      UploadTask? task;
-      StreamSubscription<TaskSnapshot>? progressSub;
+      final client = http.Client();
       try {
-        final activeStorage = (attempt > 1 && _fallbackBucket != null)
-            ? FirebaseStorage.instanceFor(bucket: _fallbackBucket!)
-            : _storage;
-        final ref = activeStorage.ref().child(path);
-        final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
-        final uploadTask = ref.putFile(
-          file,
-          SettableMetadata(
-            contentType: contentType,
-            customMetadata: uid.isNotEmpty ? {'ownerId': uid} : null,
-          ),
-        );
-        task = uploadTask;
-
-        if (onProgress != null) {
-          progressSub = uploadTask.snapshotEvents.listen(
-            (snapshot) {
-              onProgress(MediaUploadProgress(
-                fileName: name,
-                bytesTransferred: snapshot.bytesTransferred,
-                totalBytes: snapshot.totalBytes,
-              ));
-            },
-            onError: (_) {},
-          );
-        }
-
-        final snapshot = await uploadTask.timeout(
-          const Duration(seconds: 25),
-          onTimeout: () {
-            uploadTask.cancel();
-            throw const MediaUploadException(
-              'انتهت مهلة رفع الصورة. تحقق من اتصال الإنترنت أو قواعد التخزين وحاول مجدداً.',
-            );
-          },
-        );
-        final url = await snapshot.ref.getDownloadURL().timeout(
-          const Duration(seconds: 12),
-          onTimeout: () => throw const MediaUploadException(
-            'انتهت مهلة استلام رابط الصورة. حاول مجدداً.',
-          ),
-        );
-
-        if (onProgress != null) {
-          onProgress(MediaUploadProgress(
-            fileName: name,
-            bytesTransferred: snapshot.totalBytes,
-            totalBytes: snapshot.totalBytes,
+        final mp = http.MultipartRequest('POST', Uri.parse(_uploadEndpoint))
+          ..fields['upload_preset'] = _uploadPreset
+          ..fields['folder'] = targetFolder
+          ..files.add(await http.MultipartFile.fromPath(
+            'file',
+            file.path,
+            filename: name,
           ));
+
+        final totalBytes = mp.contentLength;
+        final byteStream = mp.finalize();
+
+        final streamedReq = http.StreamedRequest('POST', mp.url);
+        streamedReq.headers.addAll(mp.headers);
+        streamedReq.contentLength = totalBytes;
+
+        int sent = 0;
+        final sendFuture = client.send(streamedReq);
+
+        await for (final chunk in byteStream) {
+          streamedReq.sink.add(chunk);
+          sent += chunk.length;
+          if (onProgress != null) {
+            onProgress(MediaUploadProgress(
+              fileName: name,
+              bytesTransferred: sent.clamp(0, totalBytes > 0 ? totalBytes : fileSize),
+              totalBytes: totalBytes > 0 ? totalBytes : fileSize,
+            ));
+          }
+        }
+        await streamedReq.sink.close();
+
+        final streamedRes = await sendFuture.timeout(const Duration(seconds: 60));
+        final body = await streamedRes.stream.bytesToString();
+
+        if (streamedRes.statusCode >= 200 && streamedRes.statusCode < 300) {
+          final parsed = jsonDecode(body) as Map<String, dynamic>;
+          final secureUrl = parsed['secure_url']?.toString() ?? '';
+          if (secureUrl.isEmpty) {
+            throw const MediaUploadException('لم يرجع رابط الصورة من الخادم.');
+          }
+          if (onProgress != null) {
+            onProgress(MediaUploadProgress(
+              fileName: name,
+              bytesTransferred: fileSize,
+              totalBytes: fileSize,
+            ));
+          }
+          return secureUrl;
         }
 
-        return url;
+        String errDetail = 'HTTP ${streamedRes.statusCode}';
+        try {
+          final parsed = jsonDecode(body);
+          if (parsed is Map && parsed['error'] is Map) {
+            errDetail = parsed['error']['message']?.toString() ?? errDetail;
+          }
+        } catch (_) {}
+
+        final isTransient = streamedRes.statusCode >= 500 || streamedRes.statusCode == 429;
+        if (isTransient && attempt <= maxRetries) {
+          await Future.delayed(Duration(milliseconds: 600 * attempt));
+          continue;
+        }
+        throw MediaUploadException('تعذّر رفع الصورة ($errDetail).');
       } catch (e, s) {
         developer.log(
           'MediaUploadService.uploadFile error (attempt $attempt/$maxRetries): $e',
@@ -222,36 +220,14 @@ class MediaUploadService {
           error: e,
           stackTrace: s,
         );
-
-        try {
-          await task?.cancel();
-        } catch (_) {}
-
-        if (e is FirebaseException &&
-            e.code == 'object-not-found' &&
-            attempt == 1 &&
-            _storage.bucket.endsWith('.firebasestorage.app')) {
-          final projectPrefix =
-              _storage.bucket.replaceAll('.firebasestorage.app', '');
-          _fallbackBucket = 'gs://$projectPrefix.appspot.com';
-          continue;
-        }
-
-        final isTransient = e is FirebaseException &&
-            (e.code == 'retry-limit-exceeded' ||
-                e.code == 'unknown' ||
-                e.code == 'network-request-failed' ||
-                e.code == 'cancelled');
-
-        if (isTransient && attempt <= maxRetries) {
+        if (e is MediaUploadException) rethrow;
+        if (attempt <= maxRetries) {
           await Future.delayed(Duration(milliseconds: 600 * attempt));
           continue;
         }
-
-        if (e is MediaUploadException) rethrow;
         throw MediaUploadException(_arabicErrorFor(e), e);
       } finally {
-        await progressSub?.cancel();
+        client.close();
       }
     }
   }
@@ -285,26 +261,47 @@ class MediaUploadService {
       onOverallProgress((sum / grandTotal).clamp(0.0, 1.0));
     }
 
-    final results = await Future.wait(List.generate(files.length, (i) {
+    return Future.wait(List.generate(files.length, (i) {
       return uploadFile(
         file: files[i],
         folder: folder,
-        kind: kind,
+        kind: MediaKind.image,
         onProgress: (p) {
           transferred[i] = p.bytesTransferred;
           reportOverall();
         },
       );
     }));
-
-    return results;
   }
 
+  /// استخراج public_id من رابط Cloudinary مثل:
+  /// https://res.cloudinary.com/fg5jynsc/image/upload/v123456/sanhour/shops/uid/file.jpg
+  static String? extractCloudinaryPublicId(String url) {
+    if (!url.contains('res.cloudinary.com/')) return null;
+    final uri = Uri.tryParse(url);
+    if (uri == null) return null;
+    final idx = uri.pathSegments.indexOf('upload');
+    if (idx < 0 || idx + 1 >= uri.pathSegments.length) return null;
+    var parts = uri.pathSegments.sublist(idx + 1);
+    if (parts.isNotEmpty && RegExp(r'^v\d+$').hasMatch(parts.first)) {
+      parts = parts.sublist(1);
+    }
+    if (parts.isEmpty) return null;
+    final joined = parts.join('/');
+    final dot = joined.lastIndexOf('.');
+    return dot > 0 ? joined.substring(0, dot) : joined;
+  }
+
+  /// حذف الصورة فعلياً من Cloudinary عبر مسار /cloudinary/destroy المحمي بالتوكن في Worker
   static Future<void> deleteByUrl(String downloadUrl) async {
     if (downloadUrl.isEmpty) return;
+    final publicId = extractCloudinaryPublicId(downloadUrl);
+    if (publicId == null || publicId.isEmpty) return;
     try {
-      final ref = _storage.refFromURL(downloadUrl);
-      await ref.delete();
+      await WorkerApiService.destroyCloudinaryAsset(
+        publicId: publicId,
+        resourceType: 'image',
+      );
     } catch (e) {
       developer.log('MediaUploadService.deleteByUrl skipped: $e',
           name: 'MediaUploadService');

@@ -1,6 +1,6 @@
 // lib/screens/merchant/merchant_marketing_tab.dart
 import 'dart:io';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
@@ -148,21 +148,12 @@ class _MerchantMarketingTabState extends State<MerchantMarketingTab> {
                 children: [
                   ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Color(0xFF3D6B5E),
+                      backgroundColor: const Color(0xFF5E35B1),
                       foregroundColor: Colors.white,
                     ),
                     onPressed: () => _showAdDialog(null),
                     icon: const Icon(Icons.add),
                     label: const Text('إنشاء إعلان مصور'),
-                  ),
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: Color(0xFF3D6B5E),
-                      side: const BorderSide(color: Color(0xFF3D6B5E)),
-                    ),
-                    onPressed: _showVideoAdDialog,
-                    icon: const Icon(Icons.videocam_outlined),
-                    label: const Text('إعلان فيديو ترويجي 🎬'),
                   ),
                 ],
               ),
@@ -214,7 +205,7 @@ class _MerchantMarketingTabState extends State<MerchantMarketingTab> {
                     Row(
                       children: [
                         const Icon(Icons.touch_app,
-                            color: Color(0xFF3D6B5E), size: 20),
+                            color: Color(0xFF5E35B1), size: 20),
                         const SizedBox(width: 5),
                         Text('$clicks نقرات',
                             style:
@@ -228,7 +219,7 @@ class _MerchantMarketingTabState extends State<MerchantMarketingTab> {
                 ),
                 const Divider(),
                 Align(
-                  alignment: AlignmentDirectional.centerStart,
+                  alignment: Alignment.centerLeft,
                   child: TextButton.icon(
                     icon: const Icon(Icons.edit),
                     label: const Text('تعديل'),
@@ -252,7 +243,7 @@ class _MerchantMarketingTabState extends State<MerchantMarketingTab> {
     final dateStr = DateFormat('yyyy-MM-dd').format(createdAt);
 
     return Card(
-      color: isDark ? const Color(0xFF1B201E) : Colors.grey[50],
+      color: isDark ? const Color(0xFF1E1E2E) : Colors.grey[50],
       margin: const EdgeInsets.only(bottom: 10),
       child: ListTile(
         leading: ClipRRect(
@@ -330,7 +321,7 @@ class _MerchantMarketingTabState extends State<MerchantMarketingTab> {
                       width: double.infinity,
                       decoration: BoxDecoration(
                         color: isDark
-                            ? const Color(0xFF232927)
+                            ? const Color(0xFF252538)
                             : Colors.grey[200],
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(
@@ -566,145 +557,7 @@ class _MerchantMarketingTabState extends State<MerchantMarketingTab> {
     );
   }
 
-  void _showVideoAdDialog() {
-    final descController = TextEditingController();
-    final durationController = TextEditingController(text: '60');
-    File? selectedVideo;
-    bool isUploading = false;
-    double progress = 0.0;
 
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => StatefulBuilder(
-        builder: (context, setDialogState) {
-          final seconds = int.tryParse(durationController.text.trim()) ?? 60;
-          final cost = AdService.calculateVideoCost(seconds.clamp(1, 180));
-          final durationError = AdService.validateVideoDuration(seconds);
-
-          return AlertDialog(
-            title: const Text('إعلان فيديو ترويجي 🎬'),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  OutlinedButton.icon(
-                    onPressed: isUploading
-                        ? null
-                        : () async {
-                            final picked = await ImagePicker().pickVideo(
-                              source: ImageSource.gallery,
-                              maxDuration: const Duration(minutes: 3),
-                            );
-                            if (picked != null) {
-                              setDialogState(
-                                  () => selectedVideo = File(picked.path));
-                            }
-                          },
-                    icon: Icon(selectedVideo != null
-                        ? Icons.check_circle
-                        : Icons.video_library),
-                    label: Text(selectedVideo != null
-                        ? 'تم اختيار الفيديو ✅'
-                        : 'اختر ملف الفيديو (حتى 3 دقائق)'),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: durationController,
-                    keyboardType: TextInputType.number,
-                    onChanged: (_) => setDialogState(() {}),
-                    decoration: InputDecoration(
-                      labelText: 'مدة الفيديو (بالثواني - بحد أقصى 180 ثانية)',
-                      errorText: durationError,
-                      border: const OutlineInputBorder(),
-                      prefixIcon: const Icon(Icons.timer_outlined),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: Color(0xFF3D6B5E).withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      'التكلفة التقديرية: ${cost.toStringAsFixed(0)} ج.م (${AdService.videoPricePerMinute.toStringAsFixed(0)} ج.م / دقيقة)',
-                      style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF3D6B5E),
-                          fontSize: 13),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: descController,
-                    maxLines: 2,
-                    decoration: const InputDecoration(
-                      labelText: 'وصف الإعلان',
-                      border: OutlineInputBorder(),
-                      prefixIcon: Icon(Icons.description_outlined),
-                    ),
-                  ),
-                  if (isUploading) ...[
-                    const SizedBox(height: 14),
-                    LinearProgressIndicator(
-                        value: progress > 0 ? progress : null),
-                    const SizedBox(height: 6),
-                    Text('جاري رفع الفيديو... ${(progress * 100).round()}%',
-                        textAlign: TextAlign.center),
-                  ],
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: isUploading ? null : () => Navigator.pop(ctx),
-                child: const Text('إلغاء'),
-              ),
-              ElevatedButton(
-                onPressed: (isUploading ||
-                        selectedVideo == null ||
-                        durationError != null)
-                    ? null
-                    : () async {
-                        final nav = Navigator.of(ctx);
-                        final messenger = ScaffoldMessenger.of(this.context);
-                        setDialogState(() => isUploading = true);
-                        final res = await AdService.uploadVideoAd(
-                          videoFile: selectedVideo!,
-                          shopId: widget.currentShop.id,
-                          shopOwnerId: widget.currentShop.ownerId,
-                          durationSeconds: seconds,
-                          description: descController.text.trim(),
-                          onProgress: (f) =>
-                              setDialogState(() => progress = f),
-                        );
-                        if (!mounted) return;
-                        nav.pop();
-                        messenger.showSnackBar(
-                          SnackBar(
-                            content: Text((res['message'] ??
-                                    res['error'] ??
-                                    'تمت العملية')
-                                .toString()),
-                            backgroundColor: res['success'] == true
-                                ? Colors.green
-                                : Colors.red,
-                          ),
-                        );
-                      },
-                child: const Text('إرسال للمراجعة'),
-              ),
-            ],
-          );
-        },
-      ),
-    ).whenComplete(() {
-      descController.dispose();
-      durationController.dispose();
-    });
-  }
 }
 
 class _AdPreviewDialog extends StatelessWidget {
@@ -763,13 +616,13 @@ class _AdPreviewDialog extends StatelessWidget {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: Color(0xFF3D6B5E).withValues(alpha: 0.1),
+                    color: const Color(0xFF5E35B1).withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
                     'النوع: $targetType',
                     style: const TextStyle(
-                        color: Color(0xFF3D6B5E), fontSize: 12),
+                        color: Color(0xFF5E35B1), fontSize: 12),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -778,7 +631,7 @@ class _AdPreviewDialog extends StatelessWidget {
                   child: ElevatedButton(
                     onPressed: () => Navigator.pop(context),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Color(0xFF3D6B5E),
+                      backgroundColor: const Color(0xFF5E35B1),
                       foregroundColor: Colors.white,
                     ),
                     child: const Text('إغلاق المعاينة'),

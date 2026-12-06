@@ -1,7 +1,7 @@
 // lib/widgets/multi_image_picker_widget.dart
 import 'dart:io';
 import 'package:flutter/foundation.dart' show listEquals;
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import '../utils/image_helper.dart';
 import 'cached_image.dart';
 import 'media_preview_dialog.dart';
@@ -163,7 +163,6 @@ class _MultiImagePickerWidgetState extends State<MultiImagePickerWidget> {
       context,
       url: isUrl ? _urls[combinedIndex] : null,
       file: isUrl ? null : _files[combinedIndex - _urls.length],
-      isVideo: false,
     );
   }
 
@@ -365,25 +364,25 @@ class _MultiImagePickerWidgetState extends State<MultiImagePickerWidget> {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: const Color(0xFF3D6B5E).withValues(alpha: 0.4),
+            color: const Color(0xFF5E35B1).withValues(alpha: 0.4),
             width: 1.5,
             style: BorderStyle.solid,
           ),
-          color: const Color(0xFF3D6B5E).withValues(alpha: 0.05),
+          color: const Color(0xFF5E35B1).withValues(alpha: 0.05),
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(
               Icons.add_photo_alternate_outlined,
-              color: const Color(0xFF3D6B5E).withValues(alpha: 0.7),
+              color: const Color(0xFF5E35B1).withValues(alpha: 0.7),
               size: 30,
             ),
             const SizedBox(height: 4),
             Text(
               'إضافة',
               style: TextStyle(
-                color: const Color(0xFF3D6B5E).withValues(alpha: 0.7),
+                color: const Color(0xFF5E35B1).withValues(alpha: 0.7),
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
               ),
@@ -406,21 +405,21 @@ class _MultiImagePickerWidgetState extends State<MultiImagePickerWidget> {
               style: const TextStyle(
                 fontWeight: FontWeight.w700,
                 fontSize: 14,
-                color: Color(0xFF3D6B5E),
+                color: Color(0xFF5E35B1),
               ),
             ),
             const SizedBox(width: 6),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
               decoration: BoxDecoration(
-                color: Color(0xFF3D6B5E).withValues(alpha: 0.1),
+                color: const Color(0xFF5E35B1).withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Text(
                 '$_total / ${widget.maxImages}',
                 style: const TextStyle(
                   fontSize: 11,
-                  color: Color(0xFF3D6B5E),
+                  color: Color(0xFF5E35B1),
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -431,14 +430,14 @@ class _MultiImagePickerWidgetState extends State<MultiImagePickerWidget> {
                 width: 12,
                 height: 12,
                 child: CircularProgressIndicator(
-                    strokeWidth: 2, color: Color(0xFF3D6B5E)),
+                    strokeWidth: 2, color: Color(0xFF5E35B1)),
               ),
               const SizedBox(width: 4),
               const Text(
                 'جارٍ الرفع...',
                 style: TextStyle(
                     fontSize: 11,
-                    color: Color(0xFF3D6B5E),
+                    color: Color(0xFF5E35B1),
                     fontWeight: FontWeight.w600),
               ),
             ],

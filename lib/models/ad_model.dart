@@ -8,7 +8,6 @@ class AdModel {
   final List<String> imageUrls;
   final int coverImageIndex;
 
-  final String? videoUrl;
   final String mediaType;
   final String? status;
   final bool isPaid;
@@ -31,7 +30,6 @@ class AdModel {
     required this.id,
     this.imageUrls = const [],
     this.coverImageIndex = 0,
-    this.videoUrl,
     this.mediaType = 'image',
     this.status,
     this.isPaid = true,
@@ -49,9 +47,6 @@ class AdModel {
     this.isMainActive = false,
     this.displayLocations = const ['home', 'splash', 'ads_screen'],
   });
-
-  bool get isVideo =>
-      mediaType == 'video' || (videoUrl != null && videoUrl!.isNotEmpty);
 
   DateTime get startDate => createdAt ?? DateTime.now();
   DateTime? get endDate => expiresAt;
@@ -85,11 +80,7 @@ class AdModel {
       id: id,
       imageUrls: parsedImageUrls,
       coverImageIndex: parsedCoverIndex,
-      videoUrl: map['videoUrl'] as String?,
-      mediaType: (map['mediaType'] as String?) ??
-          ((map['videoUrl'] != null && (map['videoUrl'] as String).isNotEmpty)
-              ? 'video'
-              : 'image'),
+      mediaType: 'image',
       status: map['status'] as String?,
       isPaid: map['isPaid'] as bool? ?? true,
       costEGP: (map['costEGP'] as num?)?.toDouble(),
@@ -120,7 +111,6 @@ class AdModel {
       'imageUrls': imageUrls,
       'coverImageIndex': coverImageIndex,
       'imageUrl': imageUrl,
-      if (videoUrl != null) 'videoUrl': videoUrl,
       'mediaType': mediaType,
       if (status != null) 'status': status,
       'isPaid': isPaid,

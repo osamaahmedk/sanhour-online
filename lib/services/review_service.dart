@@ -71,9 +71,10 @@ class ReviewService {
             ? '$reviewer: "${review.comment.length > 70 ? '${review.comment.substring(0, 70)}...' : review.comment}"'
             : 'قام $reviewer بتقييم "$targetDisplayName" بـ ${review.rating} نجوم.';
 
+        final commentPreview = review.comment.length > 70
+            ? '${review.comment.substring(0, 70)}...'
+            : review.comment;
         await _firestore.collection('notifications').add({
-          'title': title,
-          'body': body,
           'type': 'new_review',
           'targetUserId': ownerIdToNotify,
           'fromUserId': review.userId,
@@ -81,6 +82,10 @@ class ReviewService {
             'route': 'merchant_reviews',
             'shopId': resolvedShopId ?? '',
             'channel': 'merchant_reviews',
+            'reviewerName': reviewer,
+            'rating': review.rating,
+            'targetName': targetDisplayName,
+            'commentPreview': commentPreview,
           },
           'isRead': false,
           'createdAt': FieldValue.serverTimestamp(),

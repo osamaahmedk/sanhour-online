@@ -9,8 +9,17 @@ service firebase.storage {
       return request.auth.token.firebase.sign_in_provider == 'anonymous';
     }
 
+    function isNotSuspendedOrDeleted() {
+      return isBootstrapSuperAdmin()
+        || !firestore.exists(/databases/(default)/documents/users/$(request.auth.uid))
+        || (
+          firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.get('isSuspended', false) != true
+          && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.get('isDeleted', false) != true
+        );
+    }
+
     function sessionAllowed() {
-      return isAuth() && !isAnonymousSession();
+      return isAuth() && !isAnonymousSession() && isNotSuspendedOrDeleted();
     }
 
     function appUid() {
@@ -33,7 +42,7 @@ service firebase.storage {
 
     function firestoreRole() {
       return firestore.exists(/databases/(default)/documents/users/$(appUid()))
-        ? firestore.get(/databases/(default)/documents/users/$(appUid())).data.userType
+        ? firestore.get(/databases/(default)/documents/users/$(appUid())).data.get('userType', '')
         : '';
     }
 
@@ -47,11 +56,9 @@ service firebase.storage {
     function effectiveRole() {
       return isBootstrapSuperAdmin()
         ? 'super_admin'
-        : (tokenRole() != ''
-            ? tokenRole()
-            : (firestoreRole() != ''
-                ? firestoreRole()
-                : ''));
+        : (!sessionAllowed()
+            ? ''
+            : (firestoreRole() != '' ? firestoreRole() : tokenRole()));
     }
 
     function isStaff() {
@@ -110,11 +117,12 @@ service firebase.storage {
     }
 
     function isImage() {
-      return request.resource != null && request.resource.contentType.matches('image/.*');
+      return request.resource != null
+        && request.resource.contentType.matches('image/(jpeg|jpg|png|webp|gif|heic|heif)');
     }
 
     function isVideo() {
-      return request.resource != null && request.resource.contentType.matches('video/.*');
+      return false;
     }
 
     function maxImageSize() { return request.resource != null && request.resource.size < 10 * 1024 * 1024; }
@@ -207,20 +215,20 @@ service firebase.storage {
     // ── صور التقييمات (reviews و reviews_images) ────────────────────────────
     match /reviews/{allPaths=**} {
       allow read: if true;
-      allow write: if hasIdentity() && hasValidUploadOwner() && isImage() && maxImageSize();
+      allow write: if hasIdentity() && hasValidUploadOwner() && (resource == null || isFileOwnerOrStaff()) && isImage() && maxImageSize();
       allow delete: if isFileOwnerOrStaff();
     }
 
     match /reviews_images/{allPaths=**} {
       allow read: if true;
-      allow write: if hasIdentity() && hasValidUploadOwner() && isImage() && maxImageSize();
+      allow write: if hasIdentity() && hasValidUploadOwner() && (resource == null || isFileOwnerOrStaff()) && isImage() && maxImageSize();
       allow delete: if isFileOwnerOrStaff();
     }
 
     // ── صور إعلانات سنهور ديلر ─────────────────────────────────────────────
     match /dealer_listings/{allPaths=**} {
       allow read: if true;
-      allow write: if hasIdentity() && hasValidUploadOwner() && isImage() && maxImageSize();
+      allow write: if hasIdentity() && hasValidUploadOwner() && (resource == null || isFileOwnerOrStaff()) && isImage() && maxImageSize();
       allow delete: if isFileOwnerOrStaff();
     }
 

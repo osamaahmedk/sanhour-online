@@ -62,7 +62,6 @@ dependencies:
   app_links: ^6.4.1
   cloud_functions: 6.2.0
   flutter_secure_storage: ^10.0.0
-  video_player: ^2.10.1
 
   flutter_animate: ^4.5.2
   skeletonizer: ^2.1.3

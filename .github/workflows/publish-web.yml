@@ -3,7 +3,6 @@ name: Publish Web App
 on:
   push:
     branches:
-      - main
       - gemini-branch
       - liquidglass
   workflow_dispatch:

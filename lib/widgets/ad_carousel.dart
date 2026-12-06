@@ -1,7 +1,7 @@
 // lib/widgets/ad_carousel.dart
 import 'package:carousel_slider/carousel_slider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../providers/shops_provider.dart';
@@ -40,7 +40,7 @@ class _AdCarouselState extends State<AdCarousel> {
       _currentIndex = 0;
     }
 
-    final screenWidth = MediaQuery.sizeOf(context).width;
+    final screenWidth = MediaQuery.of(context).size.width;
     final carouselHeight = (screenWidth * 9 / 16).clamp(160.0, 220.0);
 
     return Column(
@@ -54,7 +54,7 @@ class _AdCarouselState extends State<AdCarousel> {
             aspectRatio: 16 / 9,
             autoPlayCurve: Curves.fastOutSlowIn,
             enableInfiniteScroll: ads.length > 1,
-            autoPlayAnimationDuration: const Duration(milliseconds: 420),
+            autoPlayAnimationDuration: const Duration(milliseconds: 800),
             viewportFraction: 0.9,
             onPageChanged: (index, reason) {
               if (!mounted) return;
@@ -84,28 +84,13 @@ class _AdCarouselState extends State<AdCarousel> {
                               color: const Color(0xFF1A0030),
                               child: const Center(
                                 child: Icon(
-                                  Icons.videocam_rounded,
+                                  Icons.campaign_rounded,
                                   color: Colors.white54,
                                   size: 48,
                                 ),
                               ),
                             ),
                     ),
-                    if (ad.isVideo)
-                      Center(
-                        child: Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.55),
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(
-                            Icons.play_arrow_rounded,
-                            color: Colors.white,
-                            size: 36,
-                          ),
-                        ),
-                      ),
                     if (ad.text.isNotEmpty)
                       Positioned(
                         bottom: 0,
@@ -124,7 +109,7 @@ class _AdCarouselState extends State<AdCarousel> {
                               ],
                             ),
                           ),
-                          padding: const EdgeInsetsDirectional.fromSTEB(12, 20, 12, 12),
+                          padding: const EdgeInsets.fromLTRB(12, 20, 12, 12),
                           child: Text(
                             ad.text,
                             style: const TextStyle(
@@ -164,7 +149,7 @@ class _AdCarouselState extends State<AdCarousel> {
                     const EdgeInsets.symmetric(vertical: 2.0, horizontal: 4.0),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(4),
-                  color: const Color(0xFF3D6B5E)
+                  color: const Color(0xFF5E35B1)
                       .withValues(alpha: isSelected ? 0.9 : 0.25),
                 ),
               );
@@ -176,15 +161,6 @@ class _AdCarouselState extends State<AdCarousel> {
 
   Future<void> _handleAdTap(BuildContext context, AdModel ad) async {
     ApiService.incrementAdClickCount(ad.id);
-
-    // إذا كان إعلان فيديو بدون هدف محدد، نشغّل الفيديو في المعاينة الكاملة
-    if (ad.isVideo &&
-        ad.videoUrl != null &&
-        ad.videoUrl!.isNotEmpty &&
-        (ad.targetType == 'none' || (ad.targetId ?? '').isEmpty)) {
-      await MediaPreviewDialog.show(context, url: ad.videoUrl, isVideo: true);
-      return;
-    }
 
     final provider = Provider.of<ShopsProvider>(context, listen: false);
     final targetId = (ad.targetId ?? '').trim().isNotEmpty
@@ -298,8 +274,8 @@ class _AdCarouselState extends State<AdCarousel> {
         break;
 
       default:
-        if (ad.isVideo && ad.videoUrl != null && ad.videoUrl!.isNotEmpty) {
-          await MediaPreviewDialog.show(context, url: ad.videoUrl, isVideo: true);
+        if (ad.imageUrl.isNotEmpty) {
+          await MediaPreviewDialog.show(context, url: ad.imageUrl);
         }
         break;
     }

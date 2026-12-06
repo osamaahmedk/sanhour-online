@@ -3,7 +3,7 @@ name: Build Release APK
 on:
   push:
     branches:
-      - main
+      - gemini-branch
   workflow_dispatch:
     inputs:
       build_mode:
@@ -171,7 +171,7 @@ jobs:
           retention-days: 30
 
       - name: Publish GitHub Release with direct APK download
-        if: success()
+        if: success() && github.event_name == 'workflow_dispatch' && github.event.inputs.build_mode != 'debug'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-build-${{ github.run_number }}

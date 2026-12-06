@@ -1,6 +1,6 @@
 // lib/screens/merchant/edit_shop_screen.dart
 import 'dart:io';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:provider/provider.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
@@ -55,19 +55,15 @@ class _EditShopScreenState extends State<EditShopScreen> {
   MediaGalleryState? _mediaState;
 
   final Map<int, double> _galleryImageProgress = {};
-  final Map<int, double> _galleryVideoProgress = {};
 
   double get _overallGalleryProgress {
     final state = _mediaState;
     if (state == null) return 0;
-    final total = state.newImages.length + state.newVideos.length;
+    final total = state.newImages.length;
     if (total == 0) return 0;
     double sum = 0;
     for (int i = 0; i < state.newImages.length; i++) {
       sum += _galleryImageProgress[i] ?? 0;
-    }
-    for (int i = 0; i < state.newVideos.length; i++) {
-      sum += _galleryVideoProgress[i] ?? 0;
     }
     return sum / total;
   }
@@ -159,7 +155,6 @@ class _EditShopScreenState extends State<EditShopScreen> {
       _logoProgress = _newLogoFile != null ? 0 : null;
       _coverProgress = _newCoverFile != null ? 0 : null;
       _galleryImageProgress.clear();
-      _galleryVideoProgress.clear();
     });
 
     try {
@@ -195,23 +190,16 @@ class _EditShopScreenState extends State<EditShopScreen> {
 
       final media = _mediaState;
       if (media != null &&
-          (media.newImages.isNotEmpty ||
-              media.newVideos.isNotEmpty ||
-              media.removedUrls.isNotEmpty)) {
+          (media.newImages.isNotEmpty || media.removedUrls.isNotEmpty)) {
         await ShopService.updateShopMedia(
           shopId: widget.shop.id,
           keptUrls: media.keptUrls,
           keptTypes: media.keptTypes,
           newImages: media.newImages,
-          newVideos: media.newVideos,
           removedUrls: media.removedUrls,
           onImageProgress: (i, f) {
             if (!mounted) return;
             setState(() => _galleryImageProgress[i] = f);
-          },
-          onVideoProgress: (i, f) {
-            if (!mounted) return;
-            setState(() => _galleryVideoProgress[i] = f);
           },
         );
       }
@@ -223,7 +211,7 @@ class _EditShopScreenState extends State<EditShopScreen> {
             content: Text('تم تحديث بيانات المتجر ✅'),
             backgroundColor: Colors.green),
       );
-      await Future.delayed(const Duration(milliseconds: 250));
+      await Future.delayed(const Duration(milliseconds: 600));
       if (!mounted) return;
       Navigator.pop(context, true);
     } catch (e) {
@@ -266,7 +254,7 @@ class _EditShopScreenState extends State<EditShopScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('تعديل بيانات المتجر'),
-        backgroundColor: const Color(0xFF3D6B5E),
+        backgroundColor: const Color(0xFF5E35B1),
         foregroundColor: Colors.white,
       ),
       body: Form(
@@ -288,7 +276,7 @@ class _EditShopScreenState extends State<EditShopScreen> {
                     height: 110,
                     decoration: BoxDecoration(
                       color: isDark
-                          ? const Color(0xFF232927)
+                          ? const Color(0xFF252538)
                           : Colors.grey[100],
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
@@ -333,7 +321,7 @@ class _EditShopScreenState extends State<EditShopScreen> {
                         height: 110,
                         decoration: BoxDecoration(
                           color: isDark
-                              ? Color(0xFF232927)
+                              ? const Color(0xFF252538)
                               : Colors.grey[100],
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
@@ -382,14 +370,11 @@ class _EditShopScreenState extends State<EditShopScreen> {
                 initialTypes: widget.shop.mediaTypes,
                 maxItems: 8,
                 imageProgress: _isLoading ? _galleryImageProgress : null,
-                videoProgress: _isLoading ? _galleryVideoProgress : null,
                 isUploading: _isLoading,
                 onChanged: (state) => setState(() => _mediaState = state),
               ),
 
-              if (_isLoading &&
-                  (_mediaState?.newImages.isNotEmpty == true ||
-                      _mediaState?.newVideos.isNotEmpty == true)) ...[
+              if (_isLoading && _mediaState?.newImages.isNotEmpty == true) ...[
                 const SizedBox(height: 10),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(8),
@@ -397,7 +382,7 @@ class _EditShopScreenState extends State<EditShopScreen> {
                     value: _overallGalleryProgress,
                     minHeight: 8,
                     backgroundColor: Colors.grey.shade200,
-                    color: Color(0xFF3D6B5E),
+                    color: const Color(0xFF5E35B1),
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -406,7 +391,7 @@ class _EditShopScreenState extends State<EditShopScreen> {
                     'جارٍ رفع الوسائط... ${(_overallGalleryProgress * 100).round()}%',
                     style: const TextStyle(
                         fontSize: 12,
-                        color: Color(0xFF3D6B5E),
+                        color: Color(0xFF5E35B1),
                         fontWeight: FontWeight.w600),
                   ),
                 ),
@@ -510,7 +495,7 @@ class _EditShopScreenState extends State<EditShopScreen> {
                         : 'معرّف المالك الحالي: ${widget.shop.ownerId}',
                     border: const OutlineInputBorder(),
                     prefixIcon: const Icon(Icons.manage_accounts_outlined,
-                        color: Color(0xFF3D6B5E)),
+                        color: Color(0xFF5E35B1)),
                   ),
                 ),
               ],

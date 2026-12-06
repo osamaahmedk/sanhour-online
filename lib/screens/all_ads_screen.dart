@@ -1,9 +1,9 @@
 // lib/screens/all_ads_screen.dart
 // ✅ Fix #33: شاشة الإعلانات (واجهة المشتري) = أرشيف الإعلانات من الأحدث للأقدم
 //    مع زر عكس الترتيب، وتحميل تدريجي (20 إعلان في كل مرة)، وشريط بحث موحّد،
-//    وإمكانية النقر على الإعلان للانتقال المباشر لوجهته أو تشغيل الفيديو.
+//    وإمكانية النقر على الإعلان للانتقال المباشر لوجهته أو معاينة الصورة.
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/ad_model.dart';
@@ -29,7 +29,7 @@ class AllAdsScreen extends StatefulWidget {
 }
 
 class _AllAdsScreenState extends State<AllAdsScreen> {
-  static const Color _brand = Color(0xFF3D6B5E);
+  static const Color _brand = Color(0xFF5E35B1);
 
   final ScrollController _scrollController = ScrollController();
   final List<AdModel> _ads = [];
@@ -132,18 +132,6 @@ class _AllAdsScreenState extends State<AllAdsScreen> {
   Future<void> _handleAdTap(AdModel ad) async {
     ApiService.logAdClick(ad.id);
 
-    if (ad.isVideo &&
-        ad.imageUrl.isNotEmpty &&
-        (ad.targetType == 'none' ||
-            (ad.targetId ?? '').isEmpty &&
-                (ad.externalUrl ?? '').isEmpty)) {
-      await MediaPreviewDialog.show(
-        context,
-        items: [MediaItem(url: ad.imageUrl, isVideo: true)],
-      );
-      return;
-    }
-
     switch (ad.targetType) {
       case 'shop':
       case 'shop_products':
@@ -220,7 +208,7 @@ class _AllAdsScreenState extends State<AllAdsScreen> {
         if (ad.imageUrl.isNotEmpty) {
           await MediaPreviewDialog.show(
             context,
-            items: [MediaItem(url: ad.imageUrl, isVideo: ad.isVideo)],
+            items: [MediaItem(url: ad.imageUrl)],
           );
         }
         break;
@@ -233,7 +221,7 @@ class _AllAdsScreenState extends State<AllAdsScreen> {
 
     return Scaffold(
       backgroundColor:
-          isDark ? const Color(0xFF121514) : const Color(0xFFF7F7F5),
+          isDark ? const Color(0xFF18162B) : const Color(0xFFF8F7FF),
       appBar: widget.showAppBar
           ? AppBar(
               title: const Text(
@@ -245,7 +233,6 @@ class _AllAdsScreenState extends State<AllAdsScreen> {
               centerTitle: true,
               actions: [
                 IconButton(
-                  tooltip: 'تحديث',
                   icon: const Icon(Icons.refresh),
                   onPressed: _loadFirstPage,
                 ),

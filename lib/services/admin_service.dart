@@ -5,14 +5,13 @@
 import 'dart:developer' as developer;
 import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cloud_functions/cloud_functions.dart';
+import 'worker_api_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'audit_log_service.dart';
 import 'notification_service.dart';
 
 class AdminService {
   static final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-  static final FirebaseFunctions _functions = FirebaseFunctions.instance;
 
   // ==========================================================
   // 1. أكواد التفعيل
@@ -142,14 +141,15 @@ class AdminService {
   static Future<void> deleteShop(String shopId,
       {String shopName = ''}) async {
     try {
-      final callable = _functions.httpsCallable('deleteShopCascade');
-      await callable.call({'shopId': shopId});
+      await WorkerApiService.deleteShopCascade(shopId: shopId);
       await AuditLogService.logShopDeleted(shopId, shopName);
-    } on FirebaseFunctionsException catch (e) {
+    } on WorkerApiException catch (e) {
       if (e.code == 'not-found' ||
           e.code == 'unimplemented' ||
           e.code == 'unavailable' ||
-          e.code == 'internal') {
+          e.code == 'internal' ||
+          e.code == 'network-error' ||
+          e.statusCode == 404) {
         await _deleteShopCascadeClientFallback(shopId);
         await AuditLogService.logShopDeleted(shopId, shopName);
         return;
@@ -198,8 +198,7 @@ class AdminService {
 
   static Future<void> deleteUser(String userId,
       {String userName = ''}) async {
-    final callable = _functions.httpsCallable('purgeAuthUser');
-    await callable.call({'userId': userId});
+    await WorkerApiService.purgeAuthUser(userId: userId);
     await AuditLogService.log(
       action: AuditAction.userDeleted,
       targetId: userId,
@@ -256,18 +255,14 @@ class AdminService {
     await _firestore.collection('settings_private').doc('gemini').set({
       'apiKey': key.trim(),
       'updatedAt': FieldValue.serverTimestamp(),
-    }).timeout(const Duration(seconds: 12));
+    });
     try {
       await _firestore
           .collection('settings')
           .doc('general')
-          .update({'geminiApiKey': FieldValue.delete()})
-          .timeout(const Duration(seconds: 6));
+          .update({'geminiApiKey': FieldValue.delete()});
     } catch (_) {}
-    try {
-      await AuditLogService.logSettingsUpdated({'geminiApiKey': 'updated'})
-          .timeout(const Duration(seconds: 6));
-    } catch (_) {}
+    await AuditLogService.logSettingsUpdated({'geminiApiKey': 'updated'});
   }
 
   // ==========================================================

@@ -1,5 +1,5 @@
 // lib/screens/merchant/merchant_stats_tab.dart
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import '../../services/api_service.dart';
 import '../../widgets/analytics_charts.dart';
 import '../../widgets/cached_image.dart';
@@ -98,14 +98,14 @@ class _MerchantStatsTabState extends State<MerchantStatsTab>
     return Column(
       children: [
         Container(
-          color: isDark ? const Color(0xFF1B201E) : Colors.white,
+          color: isDark ? const Color(0xFF1A1A2E) : Colors.white,
           child: TabBar(
             controller: _tabController,
             labelColor: isDark
-                ? const Color(0xFF73A899)
-                : const Color(0xFF3D6B5E),
+                ? const Color(0xFFB39DDB)
+                : const Color(0xFF5E35B1),
             unselectedLabelColor: Colors.grey,
-            indicatorColor: const Color(0xFF3D6B5E),
+            indicatorColor: const Color(0xFF5E35B1),
             tabs: const [
               Tab(text: 'نظرة عامة'),
               Tab(text: 'المنتجات'),
@@ -140,7 +140,7 @@ class _MerchantStatsTabState extends State<MerchantStatsTab>
             .map((e) => ChartData(
                   label: e['day'] ?? '',
                   value: double.parse(e['value'].toString()),
-                  color: const Color(0xFF3D6B5E),
+                  color: const Color(0xFF5E35B1),
                 ))
             .toList();
 
@@ -202,7 +202,7 @@ class _MerchantStatsTabState extends State<MerchantStatsTab>
           Row(
             children: [
               _statCard('تيك توك', '${_overviewData!['tiktokClicks'] ?? 0}',
-                  Icons.video_collection, Colors.pink),
+                  Icons.music_note, Colors.pink),
               _statCard('تيليجرام', '${_overviewData!['telegramClicks'] ?? 0}',
                   Icons.send, const Color(0xFF2CA5E0)),
             ],
@@ -225,7 +225,7 @@ class _MerchantStatsTabState extends State<MerchantStatsTab>
                     style: TextStyle(
                         color: isDark
                             ? Colors.green[300]
-                            : const Color(0xFF3D6B5E)),
+                            : const Color(0xFF5E35B1)),
                   ),
                 ),
               ],
@@ -241,7 +241,7 @@ class _MerchantStatsTabState extends State<MerchantStatsTab>
             height: 220,
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1B201E) : Colors.white,
+                color: isDark ? const Color(0xFF1E1E2E) : Colors.white,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
                     color: isDark ? Colors.white12 : Colors.grey.shade200)),
@@ -269,7 +269,7 @@ class _MerchantStatsTabState extends State<MerchantStatsTab>
       children: [
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          color: isDark ? const Color(0xFF1B201E) : Colors.grey[50],
+          color: isDark ? const Color(0xFF1A1A2E) : Colors.grey[50],
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -280,8 +280,8 @@ class _MerchantStatsTabState extends State<MerchantStatsTab>
                 underline: Container(),
                 style: TextStyle(
                     color: isDark
-                        ? Color(0xFF73A899)
-                        : const Color(0xFF3D6B5E),
+                        ? const Color(0xFFB39DDB)
+                        : const Color(0xFF5E35B1),
                     fontWeight: FontWeight.bold,
                     fontSize: 13),
                 items: const [
@@ -321,7 +321,7 @@ class _MerchantStatsTabState extends State<MerchantStatsTab>
                         child: OutlinedButton(
                           onPressed: () =>
                               _loadItemsStats(type, loadMore: true),
-                          child: const Text('عرض باقي الإحصائيات'),
+                          child: const Text('عرض المزيد'),
                         ),
                       );
                     }
@@ -370,7 +370,7 @@ class _MerchantStatsTabState extends State<MerchantStatsTab>
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         leading: Stack(
-          alignment: AlignmentDirectional.topStart,
+          alignment: Alignment.topLeft,
           children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(8),
@@ -390,7 +390,7 @@ class _MerchantStatsTabState extends State<MerchantStatsTab>
               child: Text('$rank',
                   style: const TextStyle(
                       color: Colors.white,
-                      fontSize: 11.5,
+                      fontSize: 10,
                       fontWeight: FontWeight.bold)),
             ),
           ],
@@ -431,11 +431,11 @@ class _MerchantStatsTabState extends State<MerchantStatsTab>
                           color: isDark ? Colors.white12 : Colors.blue[100],
                           borderRadius: BorderRadius.circular(2)),
                       child: FractionallySizedBox(
-                        alignment: AlignmentDirectional.centerEnd,
+                        alignment: Alignment.centerRight,
                         widthFactor: widthFactor,
                         child: Container(
                             decoration: BoxDecoration(
-                                color: const Color(0xFF3D6B5E),
+                                color: const Color(0xFF5E35B1),
                                 borderRadius: BorderRadius.circular(2))),
                       ),
                     );

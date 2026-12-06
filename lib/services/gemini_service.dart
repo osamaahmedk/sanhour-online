@@ -1,7 +1,7 @@
 // lib/services/gemini_service.dart
 // ✅ P0-8 Fix: إزالة المسار المباشر والمفتاح المحلي بالكامل وتوجيه كافة الطلبات عبر Cloud Function (askGemini)
 import 'dart:convert';
-import 'package:cloud_functions/cloud_functions.dart';
+import 'package:http/http.dart' as http;
 import 'package:flutter/foundation.dart';
 import '../utils/constants.dart';
 
@@ -99,18 +99,35 @@ class GeminiService {
   }
   static const Duration _minInterval = Duration(seconds: 2);
 
+  static const String _workerGeminiUrl =
+      'https://sanhour-api.osa822630.workers.dev/gemini';
+
   Future<String?> _callCloudGemini(Map<String, dynamic> payload) async {
     try {
-      final callable = FirebaseFunctions.instance.httpsCallable('askGemini');
-      final res = await callable.call({
-        'model': AppConstants.geminiModel,
-        'payload': payload,
-      });
-      final data = res.data as Map?;
-      final reply = data?['text']?.toString().trim() ?? '';
-      if (reply.isNotEmpty) return reply;
+      final res = await http
+          .post(
+            Uri.parse(_workerGeminiUrl),
+            headers: const {'content-type': 'application/json'},
+            body: jsonEncode({
+              'model': AppConstants.geminiModel,
+              'payload': payload,
+            }),
+          )
+          .timeout(const Duration(seconds: 30));
+
+      final decoded = res.body.isNotEmpty ? jsonDecode(res.body) : null;
+      if (res.statusCode == 200 && decoded is Map) {
+        final reply = decoded['text']?.toString().trim() ?? '';
+        if (reply.isNotEmpty) return reply;
+      } else if (decoded is Map) {
+        final err = decoded['error']?.toString() ?? 'http_${res.statusCode}';
+        debugPrint('Worker /gemini error ($err): ${res.body}');
+        if (err == 'rate_limited') {
+          return 'تم تجاوز الحد المسموح مؤقتاً، حاول مجدداً بعد دقيقة.';
+        }
+      }
     } catch (e) {
-      debugPrint('askGemini Cloud Function error: $e');
+      debugPrint('Worker /gemini request error: $e');
     }
     return null;
   }

@@ -3,8 +3,8 @@ import '../utils/date_helper.dart';
 // ✅ دعم قبول/رفض دعوات القوائم مباشرة من شاشة الإشعارات
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cloud_functions/cloud_functions.dart';
-import 'package:material_ui/material_ui.dart';
+import '../services/worker_api_service.dart';
+import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
 import '../widgets/app_footer.dart';
@@ -119,13 +119,16 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
       if (inviterId != null) {
         await _db.collection('notifications').add({
-          'title': '✅ ${auth.user?.name ?? 'مستخدم'} قبل دعوتك',
-          'body': 'انضم لقائمة "${data['collectionName'] ?? ''}"',
           'type': 'invite_accepted',
           'targetUserId': inviterId,
           'fromUserId': userId,
           'isRead': false,
-          'data': {'route': 'collection:$collectionId'},
+          'data': {
+            'route': 'collection:$collectionId',
+            'collectionId': collectionId,
+            'collectionName': (data['collectionName'] ?? '').toString(),
+            'accepterName': auth.user?.name ?? 'مستخدم',
+          },
           'createdAt': FieldValue.serverTimestamp(),
         });
       }
@@ -184,13 +187,134 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         .limit(20)
         .get();
 
-    final callable =
-        FirebaseFunctions.instance.httpsCallable('acceptCollectionInvite');
     for (final d in snap.docs) {
-      await callable.call({
-        'inviteId': d.id,
-        'accept': status == 'accepted',
-      });
+      await WorkerApiService.acceptCollectionInvite(
+        inviteId: d.id,
+        accept: status == 'accepted',
+      );
+    }
+  }
+
+  // ── قبول/رفض دعوة الانضمام لفريق محل (shop_team_invite) ───────────
+  Future<void> _respondShopTeamInvite(
+      Map<String, dynamic> notif, bool accept) async {
+    final rawData = notif['data'];
+    final data = rawData is Map
+        ? Map<String, dynamic>.from(rawData)
+        : <String, dynamic>{};
+    final inviteId = (data['inviteId'] as String? ?? '').trim();
+    if (inviteId.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('بيانات الدعوة غير مكتملة'),
+        backgroundColor: Colors.red,
+      ));
+      return;
+    }
+
+    try {
+      await WorkerApiService.respondShopTeamInvite(
+        inviteId: inviteId,
+        accept: accept,
+      );
+      final notifId = notif['id'] as String?;
+      if (notifId != null && notifId.isNotEmpty) {
+        await _db.collection('notifications').doc(notifId).update({
+          'isRead': true,
+          'inviteStatus': accept ? 'accepted' : 'rejected',
+        });
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(accept
+            ? '✅ تم قبول الدعوة والانضمام لفريق المحل بنجاح'
+            : 'تم رفض دعوة الانضمام للفريق'),
+        backgroundColor: accept ? Colors.green : Colors.grey,
+      ));
+    } on WorkerApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(e.message),
+        backgroundColor: Colors.red,
+      ));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('تعذّر تنفيذ الطلب، حاول مرة أخرى'),
+        backgroundColor: Colors.red,
+      ));
+    }
+  }
+
+  // ── B4: توليد العنوان والنص من type و data للإشعارات المنظّمة ────────
+  ({String title, String body}) _resolveNotificationCopy(
+      Map<String, dynamic> n) {
+    final storedTitle = (n['title'] as String? ?? '').trim();
+    final storedBody = (n['body'] as String? ?? '').trim();
+    if (storedTitle.isNotEmpty) {
+      return (title: storedTitle, body: storedBody);
+    }
+    final type = (n['type'] as String? ?? 'general').trim();
+    final rawData = n['data'];
+    final data = rawData is Map
+        ? Map<String, dynamic>.from(rawData)
+        : <String, dynamic>{};
+
+    switch (type) {
+      case 'collection_invite':
+        final inviter = (data['inviterName'] ?? 'أحد المستخدمين').toString();
+        final colName = (data['collectionName'] ?? '').toString();
+        return (
+          title: 'دعوة لقائمة مشتريات 🛒',
+          body: colName.isNotEmpty
+              ? '$inviter يدعوك للانضمام لقائمة "$colName"'
+              : '$inviter يدعوك للانضمام لقائمة مشتريات',
+        );
+      case 'invite_accepted':
+        final accepter = (data['accepterName'] ?? 'مستخدم').toString();
+        final colName = (data['collectionName'] ?? '').toString();
+        return (
+          title: '✅ $accepter قبل دعوتك',
+          body: colName.isNotEmpty
+              ? 'انضم لقائمة "$colName"'
+              : 'تم الانضمام لقائمتك بنجاح',
+        );
+      case 'new_bid':
+        final provider = (data['providerName'] ?? 'مقدم خدمة').toString();
+        final price = (data['price'] ?? '').toString();
+        return (
+          title: '💰 عرض جديد على طلبك!',
+          body: price.isNotEmpty
+              ? '$provider قدّم عرضاً بـ $price جنيه'
+              : '$provider قدّم عرضاً جديداً على طلبك',
+        );
+      case 'bid_accepted':
+        return (
+          title: '🎉 تم قبول عرضك!',
+          body: 'صاحب الطلب وافق على عرضك. تحقق من معلومات التواصل.',
+        );
+      case 'new_review':
+        final reviewer = (data['reviewerName'] ?? 'عميل').toString();
+        final rating = (data['rating'] ?? '').toString();
+        final target = (data['targetName'] ?? '').toString();
+        final preview = (data['commentPreview'] ?? '').toString();
+        final header = target.isNotEmpty
+            ? '⭐ تقييم جديد على $target'
+            : '⭐ تقييم جديد';
+        final details = [
+          if (rating.isNotEmpty) '$reviewer قيّم بـ $rating نجوم' else reviewer,
+          if (preview.isNotEmpty) '"$preview"',
+        ].join(' — ');
+        return (title: header, body: details);
+      case 'shop_team_invite':
+        final shopName = (data['shopName'] ?? 'محل').toString();
+        final role = data['role'] == 'partner' ? 'شريك' : 'عامل';
+        return (
+          title: 'دعوة للانضمام لفريق محل',
+          body: 'تمت دعوتك للانضمام إلى "$shopName" بصلاحية $role',
+        );
+      default:
+        return (title: 'إشعار', body: storedBody);
     }
   }
 
@@ -201,7 +325,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
     return Scaffold(
       backgroundColor:
-          isDark ? const Color(0xFF121514) : const Color(0xFFF7F7F5),
+          isDark ? const Color(0xFF0E0E1A) : const Color(0xFFF8F7FF),
       appBar: AppBar(
         title: Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -228,7 +352,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             ],
           ],
         ),
-        backgroundColor: Color(0xFF3D6B5E),
+        backgroundColor: const Color(0xFF5E35B1),
         foregroundColor: Colors.white,
         centerTitle: true,
         actions: [
@@ -242,29 +366,15 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       ),
       body: _isLoading
           ? const Center(
-              child: CircularProgressIndicator(color: Color(0xFF3D6B5E)))
-          : RefreshIndicator(
-              color: const Color(0xFF3D6B5E),
-              onRefresh: () async {
-                _listen();
-                await Future.delayed(const Duration(milliseconds: 400));
-              },
-              child: _notifications.isEmpty
-                  ? ListView(
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      children: [
-                        const SizedBox(height: 80),
-                        _buildEmptyState(),
-                      ],
-                    )
-                  : ListView(
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      children: [
-                        ..._buildGroupedNotifications(isDark),
-                        const AppFooter(),
-                      ],
-                    ),
-            ),
+              child: CircularProgressIndicator(color: Color(0xFF5E35B1)))
+          : _notifications.isEmpty
+              ? _buildEmptyState()
+              : ListView(
+                  children: [
+                    ..._buildGroupedNotifications(isDark),
+                    const AppFooter(),
+                  ],
+                ),
     );
   }
 
@@ -301,7 +411,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       if (items == null || items.isEmpty) continue;
       widgets.add(
         Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 16, 4),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
           child: Text(
             key,
             style: TextStyle(
@@ -319,8 +429,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 
   Widget _buildNotifTile(Map<String, dynamic> n, bool isDark) {
-    final title = n['title'] as String? ?? 'إشعار';
-    final body = n['body'] as String? ?? '';
+    final copy = _resolveNotificationCopy(n);
+    final title = copy.title;
+    final body = copy.body;
     final isRead = n['isRead'] as bool? ?? false;
     final type = n['type'] as String? ?? 'general';
     final inviteStatus = n['inviteStatus'] as String?;
@@ -334,7 +445,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     switch (type) {
       case 'collection_invite':
         icon = Icons.group_add;
-        color = const Color(0xFF3D6B5E);
+        color = Colors.deepPurple;
+        break;
+      case 'shop_team_invite':
+        icon = Icons.storefront_outlined;
+        color = Colors.indigo;
         break;
       case 'invite_accepted':
         icon = Icons.check_circle;
@@ -367,11 +482,15 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         break;
       default:
         icon = Icons.notifications;
-        color = const Color(0xFF3D6B5E);
+        color = const Color(0xFF5E35B1);
     }
 
-    final isPendingInvite =
+    final isPendingCollectionInvite =
         type == 'collection_invite' && inviteStatus == null;
+    final isPendingTeamInvite =
+        type == 'shop_team_invite' && inviteStatus == null;
+    final isActionableInvite =
+        isPendingCollectionInvite || isPendingTeamInvite;
 
     return Container(
       color: isRead
@@ -423,18 +542,20 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     width: 8,
                     height: 8,
                     decoration: const BoxDecoration(
-                        color: Color(0xFF3D6B5E), shape: BoxShape.circle),
+                        color: Color(0xFF5E35B1), shape: BoxShape.circle),
                   )
                 : null,
           ),
 
-          if (isPendingInvite)
+          if (isActionableInvite)
             Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(72, 0, 16, 12),
+              padding: const EdgeInsets.fromLTRB(72, 0, 16, 12),
               child: Row(children: [
                 Expanded(
                   child: OutlinedButton.icon(
-                    onPressed: () => _rejectInvite(n),
+                    onPressed: () => isPendingTeamInvite
+                        ? _respondShopTeamInvite(n, false)
+                        : _rejectInvite(n),
                     icon: const Icon(Icons.close, size: 16),
                     label:
                         const Text('رفض', style: TextStyle(fontSize: 13)),
@@ -450,7 +571,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: ElevatedButton.icon(
-                    onPressed: () => _acceptInvite(n),
+                    onPressed: () => isPendingTeamInvite
+                        ? _respondShopTeamInvite(n, true)
+                        : _acceptInvite(n),
                     icon: const Icon(Icons.check, size: 16),
                     label:
                         const Text('قبول', style: TextStyle(fontSize: 13)),
@@ -466,9 +589,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               ]),
             ),
 
-          if (type == 'collection_invite' && inviteStatus != null)
+          if ((type == 'collection_invite' || type == 'shop_team_invite') &&
+              inviteStatus != null)
             Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(72, 0, 16, 10),
+              padding: const EdgeInsets.fromLTRB(72, 0, 16, 10),
               child: Row(children: [
                 Icon(
                   inviteStatus == 'accepted'

@@ -7,7 +7,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:firebase_auth/firebase_auth.dart' as auth;
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cloud_functions/cloud_functions.dart';
+import '../services/worker_api_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/user.dart';
 import '../services/notification_service.dart';
@@ -27,7 +27,6 @@ enum UserRole { admin, moderator, merchant, customer, user, guest }
 class AuthProvider with ChangeNotifier {
   final auth.FirebaseAuth _auth = auth.FirebaseAuth.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-  final FirebaseFunctions _functions = FirebaseFunctions.instance;
 
   AuthStatus _status = AuthStatus.uninitialized;
   AppUser? _user;
@@ -184,7 +183,10 @@ class AuthProvider with ChangeNotifier {
             unawaited(_firestore
                 .collection('users')
                 .doc(uid)
-                .set({'userType': 'super_admin'}, SetOptions(merge: true)));
+                .set({'userType': 'super_admin'}, SetOptions(merge: true))
+                .catchError((Object e) {
+              debugPrint('owner super_admin sync skipped (rules): $e');
+            }));
           }
           _user = AppUser.fromMap(data);
           _status = AuthStatus.authenticated;
@@ -222,10 +224,8 @@ class AuthProvider with ChangeNotifier {
       return;
     }
     try {
-      final callable = _functions.httpsCallable('claimPendingShops');
-      final res = await callable.call();
-      final data = res.data;
-      if (data is Map && ((data['claimedCount'] as num?)?.toInt() ?? 0) > 0) {
+      final data = await WorkerApiService.claimPendingShops();
+      if (((data['claimedCount'] as num?)?.toInt() ?? 0) > 0) {
         if (_user != null && _user!.userType == 'customer') {
           _user = _user!.copyWith(userType: 'merchant', shopRole: 'owner');
           notifyListeners();
@@ -346,10 +346,14 @@ class AuthProvider with ChangeNotifier {
             data['userType'] != 'super_admin' &&
             data['userType'] != 'admin') {
           data['userType'] = 'super_admin';
-          await _firestore
-              .collection('users')
-              .doc(fbUser.uid)
-              .set({'userType': 'super_admin'}, SetOptions(merge: true));
+          try {
+            await _firestore
+                .collection('users')
+                .doc(fbUser.uid)
+                .set({'userType': 'super_admin'}, SetOptions(merge: true));
+          } catch (e) {
+            debugPrint('OAuth owner super_admin sync skipped (rules): $e');
+          }
         }
 
         _user = AppUser.fromMap(data);
@@ -410,10 +414,14 @@ class AuthProvider with ChangeNotifier {
       // لو ربط المالك حساب جوجل الرسمي osa822630@gmail.com لاحقاً، نفعّل صلاحية الأدمن فوراً
       final refreshed = _auth.currentUser;
       if (_isVerifiedOwnerAdmin(refreshed) && _user != null) {
-        await _firestore
-            .collection('users')
-            .doc(refreshed!.uid)
-            .set({'userType': 'super_admin'}, SetOptions(merge: true));
+        try {
+          await _firestore
+              .collection('users')
+              .doc(refreshed!.uid)
+              .set({'userType': 'super_admin'}, SetOptions(merge: true));
+        } catch (e) {
+          debugPrint('OAuth link owner super_admin sync skipped (rules): $e');
+        }
         _user = _user!.copyWith(userType: 'super_admin');
       }
 

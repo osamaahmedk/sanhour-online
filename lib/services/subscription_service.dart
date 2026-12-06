@@ -3,7 +3,7 @@
 import 'dart:developer' as developer;
 import 'dart:math' show Random;
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cloud_functions/cloud_functions.dart';
+import 'worker_api_service.dart';
 import '../services/notification_service.dart';
 import '../services/audit_log_service.dart';
 
@@ -25,7 +25,6 @@ class SubscriptionService {
   SubscriptionService._();
 
   static FirebaseFirestore get _db => FirebaseFirestore.instance;
-  static FirebaseFunctions get _functions => FirebaseFunctions.instance;
 
   static const Map<String, Map<String, dynamic>> tiers = {
     'monthly': {
@@ -101,13 +100,11 @@ class SubscriptionService {
     final normalized = code.trim().toUpperCase();
     if (normalized.isEmpty) return false;
     try {
-      final callable = _functions.httpsCallable('checkActivationCode');
-      final res = await callable.call({
-        'code': normalized,
-        'expectedType': renewalCodeType,
-      });
-      final data = res.data;
-      return data is Map && data['valid'] == true;
+      final data = await WorkerApiService.checkActivationCode(
+        code: normalized,
+        expectedType: renewalCodeType,
+      );
+      return data['valid'] == true;
     } catch (_) {
       return false;
     }
@@ -130,18 +127,15 @@ class SubscriptionService {
     }
 
     try {
-      final callable = _functions.httpsCallable('renewShopSubscription');
-      final res = await callable.call({
+      final data = await WorkerApiService.renewShopSubscription({
         'shopId': shopId,
         'activationCode': normalizedCode,
         'planKey': planKey,
       });
 
-      final data = res.data;
-      if (data is! Map || data['success'] != true) {
+      if (data['success'] != true) {
         return SubscriptionResult.fail(
-          (data is Map ? data['message']?.toString() : null) ??
-              'تعذّر تجديد الاشتراك.',
+          data['message']?.toString() ?? 'تعذّر تجديد الاشتراك.',
         );
       }
 
@@ -164,7 +158,7 @@ class SubscriptionService {
       }
 
       return SubscriptionResult.ok(resolvedNewEnd);
-    } on FirebaseFunctionsException catch (e) {
+    } on WorkerApiException catch (e) {
       developer.log('renewSubscription functions error: ${e.message}');
       return SubscriptionResult.fail(e.message ?? 'كود التجديد غير صالح.');
     } catch (e) {
