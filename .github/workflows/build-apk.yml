@@ -3,7 +3,7 @@ name: Build Release APK
 on:
   push:
     branches:
-      - '**'
+      - main
   workflow_dispatch:
     inputs:
       build_mode:
@@ -64,6 +64,7 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          INPUT_BUILD_MODE: ${{ github.event.inputs.build_mode }}
         run: |
           set -euo pipefail
           if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ]; then
@@ -78,8 +79,14 @@ jobs:
             } > android/key.properties
             echo "✅ Persistent release signing configured."
           else
-            echo "⚠️ WARNING: ANDROID_KEYSTORE_BASE64 / ANDROID_KEYSTORE_PASSWORD / ANDROID_KEY_ALIAS secrets are not configured yet."
-            echo "⚠️ Falling back to Android debug signing for this build (APK updates will require persistent keystore secrets)."
+            MODE="${INPUT_BUILD_MODE:-$DEFAULT_BUILD_MODE}"
+            if [ "$MODE" = "debug" ]; then
+              echo "ℹ️ Debug build selected — using standard Android debug keystore."
+            else
+              echo "❌ ERROR: Missing persistent release signing secrets (ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS)." >&2
+              echo "❌ Refusing to publish a release APK with an ephemeral/debug key." >&2
+              exit 1
+            fi
           fi
 
       - name: Build Android APK
