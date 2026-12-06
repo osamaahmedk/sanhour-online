@@ -1,7 +1,7 @@
 // lib/widgets/shop_media_gallery.dart
 // ✅ معرض صور المحل (صور فقط — بدون فيديوهات)
 import 'dart:async';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'cached_image.dart';
 
 class ShopMediaGallery extends StatefulWidget {

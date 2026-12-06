@@ -1,7 +1,7 @@
 // lib/widgets/media_preview_dialog.dart
 // ✅ نافذة معاينة الصور بملء الشاشة مع التكبير (بدون فيديوهات)
 import 'dart:io';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'cached_image.dart';
 
 class MediaItem {

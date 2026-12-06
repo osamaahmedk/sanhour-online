@@ -52,7 +52,7 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyA3MWmjShpAqc3qguXYYCBGPQbVv_LuESY',
-    appId: '1:345802587606:android:d3d580b9d9f61d4445f877',
+    appId: '1:345802587606:android:b3395bb982eb9cf545f877',
     messagingSenderId: '345802587606',
     projectId: 'sanhour-online',
     storageBucket: 'sanhour-online.firebasestorage.app',

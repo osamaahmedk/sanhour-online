@@ -3,7 +3,7 @@
 //    مع زر عكس الترتيب، وتحميل تدريجي (20 إعلان في كل مرة)، وشريط بحث موحّد،
 //    وإمكانية النقر على الإعلان للانتقال المباشر لوجهته أو معاينة الصورة.
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/ad_model.dart';

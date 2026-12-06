@@ -38,7 +38,7 @@
       "android": {
         "default": {
           "projectId": "sanhour-online",
-          "appId": "1:345802587606:android:d3d580b9d9f61d4445f877",
+          "appId": "1:345802587606:android:b3395bb982eb9cf545f877",
           "fileOutput": "android/app/google-services.json"
         }
       },
@@ -46,7 +46,7 @@
         "lib/firebase_options.dart": {
           "projectId": "sanhour-online",
           "configurations": {
-            "android": "1:345802587606:android:d3d580b9d9f61d4445f877",
+            "android": "1:345802587606:android:b3395bb982eb9cf545f877",
             "ios": "1:345802587606:ios:5a311c49020f5cef45f877",
             "macos": "1:345802587606:ios:5a311c49020f5cef45f877",
             "web": "1:345802587606:web:3e0741082a4938a745f877",

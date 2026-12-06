@@ -2,7 +2,7 @@
 // ✅ إدارة أعضاء الفريق والدعوات المعلقة عبر Cloudflare Worker (manageShopTeam)
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../models/shop.dart';
 import '../../services/worker_api_service.dart';
 import '../../utils/constants.dart';

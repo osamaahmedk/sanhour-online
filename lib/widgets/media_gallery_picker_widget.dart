@@ -1,7 +1,7 @@
 // lib/widgets/media_gallery_picker_widget.dart
 // ✅ معرض صور المحل (صور فقط — بدون فيديوهات)
 import 'dart:io';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../utils/image_helper.dart';
 import 'cached_image.dart';
 import 'media_preview_dialog.dart';
