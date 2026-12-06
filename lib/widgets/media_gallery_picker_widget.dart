@@ -93,7 +93,8 @@ class _MediaGalleryPickerWidgetState extends State<MediaGalleryPickerWidget> {
     final source = await ImageHelper.showSourcePicker(context);
     if (source == null || !mounted) return;
 
-    final file = await ImageHelper.pickImage(
+    final file = await ImageHelper.pickAndCrop(
+      context: context,
       source: source,
       ratio: ImageRatio.free,
     );
@@ -142,8 +143,10 @@ class _MediaGalleryPickerWidgetState extends State<MediaGalleryPickerWidget> {
   }
 
   Widget _buildTile(_Slot slot) {
-    final double? progress =
-        slot.kind == _SlotKind.newImage ? widget.imageProgress?[slot.dataIndex] : null;
+    double? progress;
+    if (slot.kind == _SlotKind.newImage) {
+      progress = widget.imageProgress?[slot.dataIndex];
+    }
     final bool showProgress =
         widget.isUploading && progress != null && progress < 1.0;
 

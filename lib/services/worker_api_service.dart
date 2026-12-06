@@ -27,7 +27,7 @@ class WorkerApiService {
   static const String baseUrl = 'https://sanhour-api.osa822630.workers.dev';
   static const Duration _timeout = Duration(seconds: 25);
 
-  /// استدعاء موحّد لأي دالة على المسار: POST /f/<functionName>
+  /// استدعاء موحّد لأي دالة على المسار: `POST /f/<functionName>`
   static Future<Map<String, dynamic>> call(
     String functionName, [
     Map<String, dynamic>? params,
