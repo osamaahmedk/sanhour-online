@@ -64,6 +64,9 @@ class AppColors {
 }
 
 class AppTheme {
+  static const Color primary = Color(0xFF3D6B5E);
+  static const Color primaryDark = Color(0xFF26483F);
+  static const Color primaryLight = Color(0xFF73A899);
   AppTheme._();
 
   static ThemeData get light {
