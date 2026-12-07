@@ -1,7 +1,7 @@
 // lib/main.dart
 import 'dart:async';
 import 'dart:ui';
-import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
+import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb, kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
@@ -56,18 +56,34 @@ Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await initializeDateFormatting('ar');
+  try {
+    await initializeDateFormatting('ar');
+  } catch (e) {
+    developer.log('Date formatting init error: $e');
+  }
 
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  try {
+    await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  } catch (e) {
+    developer.log('Firebase init error: $e');
+  }
 
   if (!kIsWeb) {
-    FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
+    try {
+      FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
+    } catch (e) {
+      developer.log('FCM background handler error: $e');
+    }
 
-    FlutterError.onError = FirebaseCrashlytics.instance.recordFlutterFatalError;
-    PlatformDispatcher.instance.onError = (error, stack) {
-      FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
-      return true;
-    };
+    try {
+      FlutterError.onError = FirebaseCrashlytics.instance.recordFlutterFatalError;
+      PlatformDispatcher.instance.onError = (error, stack) {
+        FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
+        return true;
+      };
+    } catch (e) {
+      developer.log('Crashlytics init error: $e');
+    }
 
     try {
       await FirebaseAppCheck.instance.activate(
@@ -79,40 +95,27 @@ void main() async {
             : const AppleAppAttestProvider(),
       );
     } catch (e) {
-      developer.log('AppCheck activate skipped: $e', name: 'AppCheck');
+      developer.log('AppCheck init error: $e');
     }
+  }
 
-    try {
-      FirebaseFirestore.instance.settings = const Settings(
-        persistenceEnabled: true,
-        cacheSizeBytes: 100 * 1024 * 1024,
-      );
-    } catch (e) {
-      developer.log('Firestore persistence error: $e');
-    }
+  try {
+    FirebaseFirestore.instance.settings = const Settings(
+      persistenceEnabled: true,
+      cacheSizeBytes: 100 * 1024 * 1024,
+    );
+  } catch (e) {
+    developer.log('Firestore persistence error: $e');
+  }
 
+  if (!kIsWeb) {
     try {
-      await NotificationService().init();
+      await NotificationService().init().timeout(const Duration(seconds: 5));
     } catch (e) {
       developer.log('Notification init error: $e');
     }
   }
 
-  if (kIsWeb) {
-    ErrorWidget.builder = (FlutterErrorDetails details) => Material(
-          color: const Color(0xFF1A332C),
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text(
-                'Web UI Error: ${details.exceptionAsString()}',
-                textDirection: TextDirection.ltr,
-                style: const TextStyle(color: Colors.white, fontSize: 13),
-              ),
-            ),
-          ),
-        );
-  }
   runApp(const MyApp());
 }
 
