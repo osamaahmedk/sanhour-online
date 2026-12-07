@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:sanhour_online/providers/auth_provider.dart';
 import '../services/analytics_service.dart';
 
+import '../utils/app_theme.dart';
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
   @override
@@ -62,7 +63,7 @@ class _LoginScreenState extends State<LoginScreen> {
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.center,
-            colors: [Color(0xFF4527A0), Color(0xFF5E35B1)],
+            colors: [AppTheme.primaryDark, AppTheme.primary],
           ),
         ),
         child: SafeArea(
@@ -243,14 +244,14 @@ class _LoginScreenState extends State<LoginScreen> {
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 14, vertical: 10),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF5E35B1)
+                                color: AppTheme.primary
                                     .withValues(alpha: isDark ? 0.16 : 0.07),
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Row(
                                 children: [
                                   const Icon(Icons.privacy_tip_outlined,
-                                      size: 18, color: Color(0xFF5E35B1)),
+                                      size: 18, color: AppTheme.primary),
                                   const SizedBox(width: 10),
                                   Expanded(
                                     child: Text(
@@ -297,11 +298,11 @@ class _LoginScreenState extends State<LoginScreen> {
                                 style: OutlinedButton.styleFrom(
                                   foregroundColor: isDark
                                       ? const Color(0xFFD6BCFA)
-                                      : const Color(0xFF5E35B1),
+                                      : AppTheme.primary,
                                   side: BorderSide(
                                       color: isDark
                                           ? const Color(0xFF9F7AEA)
-                                          : const Color(0xFF5E35B1),
+                                          : AppTheme.primary,
                                       width: 1.5),
                                   shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(14)),

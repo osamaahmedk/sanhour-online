@@ -23,6 +23,7 @@ import '../widgets/gemini_chat_button.dart';
 import '../widgets/dealer_icon.dart';
 import '../widgets/shake_to_report_wrapper.dart';
 
+import '../utils/app_theme.dart';
 class MainScreen extends StatefulWidget {
   static const int homeTab = 0;
   static const int favoritesTab = 1;
@@ -270,7 +271,7 @@ class _MainScreenState extends State<MainScreen> {
                 padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
                 decoration: const BoxDecoration(
                   gradient: LinearGradient(
-                    colors: [Color(0xFF5E35B1), Color(0xFF3949AB)],
+                    colors: [AppTheme.primary, AppTheme.primaryDark],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
@@ -321,7 +322,7 @@ class _MainScreenState extends State<MainScreen> {
                                   shape: BoxShape.circle,
                                 ),
                                 child: const Icon(Icons.edit,
-                                    size: 12, color: Color(0xFF5E35B1)),
+                                    size: 12, color: AppTheme.primary),
                               ),
                             ),
                           ),
@@ -442,7 +443,7 @@ class _MainScreenState extends State<MainScreen> {
                 trailing: Switch(
                   value: tp.isDarkMode,
                   onChanged: (_) => tp.toggleTheme(),
-                  activeThumbColor: const Color(0xFF5E35B1),
+                  activeThumbColor: AppTheme.primary,
                 ),
               ),
             ),
@@ -546,7 +547,7 @@ class _MainScreenState extends State<MainScreen> {
   }) {
     return ListTile(
       leading:
-          Icon(icon, color: iconColor ?? const Color(0xFF5E35B1), size: 22),
+          Icon(icon, color: iconColor ?? AppTheme.primary, size: 22),
       title: Text(
         label,
         style: TextStyle(

@@ -4,6 +4,7 @@ import '../../services/api_service.dart';
 import '../../widgets/analytics_charts.dart';
 import '../../widgets/cached_image.dart';
 
+import '../../utils/app_theme.dart';
 class MerchantStatsTab extends StatefulWidget {
   final String shopId;
   const MerchantStatsTab({super.key, required this.shopId});
@@ -103,9 +104,9 @@ class _MerchantStatsTabState extends State<MerchantStatsTab>
             controller: _tabController,
             labelColor: isDark
                 ? const Color(0xFFB39DDB)
-                : const Color(0xFF5E35B1),
+                : AppTheme.primary,
             unselectedLabelColor: Colors.grey,
-            indicatorColor: const Color(0xFF5E35B1),
+            indicatorColor: AppTheme.primary,
             tabs: const [
               Tab(text: 'نظرة عامة'),
               Tab(text: 'المنتجات'),
@@ -140,7 +141,7 @@ class _MerchantStatsTabState extends State<MerchantStatsTab>
             .map((e) => ChartData(
                   label: e['day'] ?? '',
                   value: double.parse(e['value'].toString()),
-                  color: const Color(0xFF5E35B1),
+                  color: AppTheme.primary,
                 ))
             .toList();
 
@@ -225,7 +226,7 @@ class _MerchantStatsTabState extends State<MerchantStatsTab>
                     style: TextStyle(
                         color: isDark
                             ? Colors.green[300]
-                            : const Color(0xFF5E35B1)),
+                            : AppTheme.primary),
                   ),
                 ),
               ],
@@ -281,7 +282,7 @@ class _MerchantStatsTabState extends State<MerchantStatsTab>
                 style: TextStyle(
                     color: isDark
                         ? const Color(0xFFB39DDB)
-                        : const Color(0xFF5E35B1),
+                        : AppTheme.primary,
                     fontWeight: FontWeight.bold,
                     fontSize: 13),
                 items: const [
@@ -435,7 +436,7 @@ class _MerchantStatsTabState extends State<MerchantStatsTab>
                         widthFactor: widthFactor,
                         child: Container(
                             decoration: BoxDecoration(
-                                color: const Color(0xFF5E35B1),
+                                color: AppTheme.primary,
                                 borderRadius: BorderRadius.circular(2))),
                       ),
                     );

@@ -6,6 +6,7 @@ import '../utils/image_helper.dart';
 import 'cached_image.dart';
 import 'media_preview_dialog.dart';
 
+import '../utils/app_theme.dart';
 class MediaGalleryState {
   final List<String> keptUrls;
   final List<String> keptTypes;
@@ -239,22 +240,22 @@ class _MediaGalleryPickerWidgetState extends State<MediaGalleryPickerWidget> {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: const Color(0xFF5E35B1).withValues(alpha: 0.5),
+            color: AppTheme.primary.withValues(alpha: 0.5),
             width: 1.5,
           ),
-          color: const Color(0xFF5E35B1).withValues(alpha: 0.05),
+          color: AppTheme.primary.withValues(alpha: 0.05),
         ),
         child: const Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(Icons.add_photo_alternate_outlined,
-                color: Color(0xFF5E35B1), size: 28),
+                color: AppTheme.primary, size: 28),
             SizedBox(height: 4),
             Text(
               'إضافة صورة',
               style: TextStyle(
                 fontSize: 11,
-                color: Color(0xFF5E35B1),
+                color: AppTheme.primary,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -275,7 +276,7 @@ class _MediaGalleryPickerWidgetState extends State<MediaGalleryPickerWidget> {
         Row(
           children: [
             const Icon(Icons.photo_library_outlined,
-                size: 18, color: Color(0xFF5E35B1)),
+                size: 18, color: AppTheme.primary),
             const SizedBox(width: 6),
             Text(
               widget.label,

@@ -15,6 +15,7 @@ import 'post_service_request_screen.dart';
 import 'provider_registration_screen.dart';
 import 'my_service_history_screen.dart';
 
+import '../utils/app_theme.dart';
 class ServiceRequestsTabScreen extends StatefulWidget {
   const ServiceRequestsTabScreen({super.key});
 
@@ -148,7 +149,7 @@ class _ServiceRequestsTabScreenState extends State<ServiceRequestsTabScreen> {
             },
             icon: const Icon(Icons.add),
             label: const Text('طلب خدمة'),
-            backgroundColor: const Color(0xFF5E35B1),
+            backgroundColor: AppTheme.primary,
             foregroundColor: Colors.white,
           ),
         ],
@@ -259,7 +260,7 @@ class _ServiceRequestsTabScreenState extends State<ServiceRequestsTabScreen> {
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
                   color: isSelected
-                      ? const Color(0xFF5E35B1)
+                      ? AppTheme.primary
                       : (isDark ? Colors.grey[800] : Colors.grey[100]),
                   borderRadius: BorderRadius.circular(20),
                   border: isSelected
@@ -391,7 +392,7 @@ class _ServiceRequestsTabScreenState extends State<ServiceRequestsTabScreen> {
                       icon: const Icon(Icons.list_alt, size: 16),
                       label: Text('عرض العروض (${req.bidsCount})'),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF5E35B1),
+                        backgroundColor: AppTheme.primary,
                         foregroundColor: Colors.white,
                         shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(8)),
@@ -681,7 +682,7 @@ class _BidsListScreen extends StatelessWidget {
         title: Text('عروض: ${request.title}',
             style:
                 const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-        backgroundColor: const Color(0xFF5E35B1),
+        backgroundColor: AppTheme.primary,
         foregroundColor: Colors.white,
       ),
       body: StreamBuilder<QuerySnapshot>(
@@ -739,13 +740,13 @@ class _BidsListScreen extends StatelessWidget {
               CircleAvatar(
                 radius: 20,
                 backgroundColor:
-                    const Color(0xFF5E35B1).withValues(alpha: 0.12),
+                    AppTheme.primary.withValues(alpha: 0.12),
                 child: Text(
                   bid.providerName.isNotEmpty
                       ? bid.providerName.substring(0, 1).toUpperCase()
                       : 'م',
                   style: const TextStyle(
-                      color: Color(0xFF5E35B1),
+                      color: AppTheme.primary,
                       fontWeight: FontWeight.bold),
                 ),
               ),
@@ -760,7 +761,7 @@ class _BidsListScreen extends StatelessWidget {
                     Text(
                       'عرض سعر: ${bid.offeredPrice.toStringAsFixed(0)} جنيه',
                       style: const TextStyle(
-                          color: Color(0xFF5E35B1),
+                          color: AppTheme.primary,
                           fontWeight: FontWeight.bold,
                           fontSize: 14),
                     ),

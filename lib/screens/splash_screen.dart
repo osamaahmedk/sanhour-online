@@ -21,6 +21,7 @@ import '../widgets/cached_image.dart';
 import '../services/api_service.dart';
 import '../widgets/force_update_dialog.dart';
 
+import '../utils/app_theme.dart';
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
   @override
@@ -192,7 +193,7 @@ class _SplashScreenState extends State<SplashScreen> {
                   height: 48,
                   child: ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF5E35B1),
+                      backgroundColor: AppTheme.primary,
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10)),
                     ),
@@ -314,7 +315,7 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF2A136E),
+      backgroundColor: AppTheme.primaryDark,
       body: Stack(
         fit: StackFit.expand,
         children: [
@@ -329,7 +330,7 @@ class _SplashScreenState extends State<SplashScreen> {
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: [Color(0xFF4527A0), Color(0xFF2A136E)],
+                  colors: [AppTheme.primaryDark, AppTheme.primaryDark],
                 ),
               ),
             ),

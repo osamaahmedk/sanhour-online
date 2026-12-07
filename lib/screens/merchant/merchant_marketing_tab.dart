@@ -10,6 +10,7 @@ import '../../services/media_upload_service.dart';
 import '../../models/shop.dart';
 import '../../widgets/cached_image.dart';
 
+import '../../utils/app_theme.dart';
 class MerchantMarketingTab extends StatefulWidget {
   final Shop currentShop;
 
@@ -148,7 +149,7 @@ class _MerchantMarketingTabState extends State<MerchantMarketingTab> {
                 children: [
                   ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF5E35B1),
+                      backgroundColor: AppTheme.primary,
                       foregroundColor: Colors.white,
                     ),
                     onPressed: () => _showAdDialog(null),
@@ -205,7 +206,7 @@ class _MerchantMarketingTabState extends State<MerchantMarketingTab> {
                     Row(
                       children: [
                         const Icon(Icons.touch_app,
-                            color: Color(0xFF5E35B1), size: 20),
+                            color: AppTheme.primary, size: 20),
                         const SizedBox(width: 5),
                         Text('$clicks نقرات',
                             style:
@@ -616,13 +617,13 @@ class _AdPreviewDialog extends StatelessWidget {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF5E35B1).withValues(alpha: 0.1),
+                    color: AppTheme.primary.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
                     'النوع: $targetType',
                     style: const TextStyle(
-                        color: Color(0xFF5E35B1), fontSize: 12),
+                        color: AppTheme.primary, fontSize: 12),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -631,7 +632,7 @@ class _AdPreviewDialog extends StatelessWidget {
                   child: ElevatedButton(
                     onPressed: () => Navigator.pop(context),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF5E35B1),
+                      backgroundColor: AppTheme.primary,
                       foregroundColor: Colors.white,
                     ),
                     child: const Text('إغلاق المعاينة'),

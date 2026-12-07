@@ -13,6 +13,7 @@ import '../../utils/image_helper.dart';
 import '../../widgets/multi_image_picker_widget.dart';
 import '../../services/media_upload_service.dart';
 
+import '../../utils/app_theme.dart';
 class AdminAdsTab extends StatefulWidget {
   const AdminAdsTab({super.key});
 
@@ -133,7 +134,7 @@ class _AdminAdsTabState extends State<AdminAdsTab> {
         ),
         icon: const Icon(Icons.add),
         label: const Text('إعلان جديد'),
-        backgroundColor: const Color(0xFF5E35B1),
+        backgroundColor: AppTheme.primary,
         foregroundColor: Colors.white,
       ),
       body: _isLoading
@@ -586,7 +587,7 @@ class _AdFormScreenState extends State<_AdFormScreen> {
           isEditing ? 'تعديل الإعلان' : 'إضافة إعلان جديد',
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
-        backgroundColor: const Color(0xFF5E35B1),
+        backgroundColor: AppTheme.primary,
         foregroundColor: Colors.white,
         actions: [
           TextButton(
@@ -632,7 +633,7 @@ class _AdFormScreenState extends State<_AdFormScreen> {
                 value: _overallImageProgress,
                 minHeight: 8,
                 backgroundColor: Colors.grey.shade200,
-                color: const Color(0xFF5E35B1),
+                color: AppTheme.primary,
               ),
             ),
             const SizedBox(height: 6),
@@ -641,7 +642,7 @@ class _AdFormScreenState extends State<_AdFormScreen> {
                 'جارٍ رفع الصور... ${(_overallImageProgress * 100).round()}%',
                 style: const TextStyle(
                     fontSize: 12,
-                    color: Color(0xFF5E35B1),
+                    color: AppTheme.primary,
                     fontWeight: FontWeight.w600),
               ),
             ),
@@ -670,7 +671,7 @@ class _AdFormScreenState extends State<_AdFormScreen> {
               contentPadding: EdgeInsets.zero,
               title: Text(e.value),
               value: selected,
-              activeColor: const Color(0xFF5E35B1),
+              activeColor: AppTheme.primary,
               onChanged: (v) {
                 setState(() {
                   if (v == true) {
@@ -768,7 +769,7 @@ class _AdFormScreenState extends State<_AdFormScreen> {
         style: const TextStyle(
           fontWeight: FontWeight.w600,
           fontSize: 14,
-          color: Color(0xFF5E35B1),
+          color: AppTheme.primary,
         ),
       );
 }

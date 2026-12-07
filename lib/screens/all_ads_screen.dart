@@ -20,6 +20,7 @@ import '../screens/tabs/admin_ads_tab.dart' show AdminAdCard;
 import 'detail_screen.dart';
 import 'shop_detail_screen.dart';
 
+import '../utils/app_theme.dart';
 class AllAdsScreen extends StatefulWidget {
   final bool showAppBar;
   const AllAdsScreen({super.key, this.showAppBar = true});
@@ -29,7 +30,7 @@ class AllAdsScreen extends StatefulWidget {
 }
 
 class _AllAdsScreenState extends State<AllAdsScreen> {
-  static const Color _brand = Color(0xFF5E35B1);
+  static const Color _brand = AppTheme.primary;
 
   final ScrollController _scrollController = ScrollController();
   final List<AdModel> _ads = [];

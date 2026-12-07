@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
 import '../widgets/app_footer.dart';
 
+import '../utils/app_theme.dart';
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
 
@@ -352,7 +353,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             ],
           ],
         ),
-        backgroundColor: const Color(0xFF5E35B1),
+        backgroundColor: AppTheme.primary,
         foregroundColor: Colors.white,
         centerTitle: true,
         actions: [
@@ -366,7 +367,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       ),
       body: _isLoading
           ? const Center(
-              child: CircularProgressIndicator(color: Color(0xFF5E35B1)))
+              child: CircularProgressIndicator(color: AppTheme.primary))
           : _notifications.isEmpty
               ? _buildEmptyState()
               : ListView(
@@ -482,7 +483,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         break;
       default:
         icon = Icons.notifications;
-        color = const Color(0xFF5E35B1);
+        color = AppTheme.primary;
     }
 
     final isPendingCollectionInvite =
@@ -542,7 +543,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     width: 8,
                     height: 8,
                     decoration: const BoxDecoration(
-                        color: Color(0xFF5E35B1), shape: BoxShape.circle),
+                        color: AppTheme.primary, shape: BoxShape.circle),
                   )
                 : null,
           ),

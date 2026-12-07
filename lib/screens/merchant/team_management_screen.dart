@@ -8,6 +8,7 @@ import '../../services/worker_api_service.dart';
 import '../../utils/constants.dart';
 import '../../utils/logger.dart';
 
+import '../../utils/app_theme.dart';
 class TeamManagementScreen extends StatefulWidget {
   final Shop shop;
   const TeamManagementScreen({super.key, required this.shop});
@@ -194,14 +195,14 @@ class _TeamManagementScreenState extends State<TeamManagementScreen> {
                           title: Text('عامل (Worker)'),
                           subtitle: Text('إضافة وتعديل المنتجات والعروض فقط'),
                           value: 'worker',
-                          activeColor: Color(0xFF5E35B1),
+                          activeColor: AppTheme.primary,
                         ),
                         RadioListTile<String>(
                           title: Text('شريك (Partner)'),
                           subtitle:
                               Text('صلاحيات كاملة ما عدا الاشتراك والفريق'),
                           value: 'partner',
-                          activeColor: Color(0xFF5E35B1),
+                          activeColor: AppTheme.primary,
                         ),
                       ],
                     ),
@@ -213,7 +214,7 @@ class _TeamManagementScreenState extends State<TeamManagementScreen> {
                       child: const Text('إلغاء')),
                   ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF5E35B1),
+                        backgroundColor: AppTheme.primary,
                         foregroundColor: Colors.white),
                     onPressed: () {
                       Navigator.pop(ctx);
@@ -234,7 +235,7 @@ class _TeamManagementScreenState extends State<TeamManagementScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('فريق العمل'),
-        backgroundColor: const Color(0xFF5E35B1),
+        backgroundColor: AppTheme.primary,
         foregroundColor: Colors.white,
         actions: [
           IconButton(
@@ -285,7 +286,7 @@ class _TeamManagementScreenState extends State<TeamManagementScreen> {
                     ),
             ),
       floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: const Color(0xFF5E35B1),
+        backgroundColor: AppTheme.primary,
         foregroundColor: Colors.white,
         icon: const Icon(Icons.person_add),
         label: const Text('دعوة عضو'),
@@ -371,11 +372,11 @@ class _TeamManagementScreenState extends State<TeamManagementScreen> {
             const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         leading: CircleAvatar(
           backgroundColor: isPartner
-              ? const Color(0xFF5E35B1).withValues(alpha: 0.1)
+              ? AppTheme.primary.withValues(alpha: 0.1)
               : Colors.orange.withValues(alpha: 0.1),
           child: Icon(
             isPartner ? Icons.supervisor_account : Icons.person,
-            color: isPartner ? const Color(0xFF5E35B1) : Colors.orange,
+            color: isPartner ? AppTheme.primary : Colors.orange,
           ),
         ),
         title: Text(member['name'] ?? 'مستخدم',
@@ -388,7 +389,7 @@ class _TeamManagementScreenState extends State<TeamManagementScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
             decoration: BoxDecoration(
               color: isPartner
-                  ? const Color(0xFF5E35B1).withValues(alpha: 0.1)
+                  ? AppTheme.primary.withValues(alpha: 0.1)
                   : Colors.orange.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(12),
             ),
@@ -398,7 +399,7 @@ class _TeamManagementScreenState extends State<TeamManagementScreen> {
                   : '👷 عامل — منتجات وعروض فقط',
               style: TextStyle(
                 color:
-                    isPartner ? const Color(0xFF5E35B1) : Colors.orange[800],
+                    isPartner ? AppTheme.primary : Colors.orange[800],
                 fontSize: 11,
                 fontWeight: FontWeight.bold,
               ),

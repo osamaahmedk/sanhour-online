@@ -7,6 +7,7 @@ import 'package:sanhour_online/models/review_model.dart';
 import 'package:sanhour_online/providers/auth_provider.dart' as app_auth;
 import 'package:sanhour_online/services/api_service.dart';
 
+import '../utils/app_theme.dart';
 class ReviewScreen extends StatefulWidget {
   final String itemId;
   final String itemType;
@@ -102,7 +103,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('تم إرسال تقييمك بنجاح! شكراً لك.'),
-          backgroundColor: Color(0xFF5E35B1),
+          backgroundColor: AppTheme.primary,
         ),
       );
     } catch (e) {
@@ -149,7 +150,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
       child: Scaffold(
         appBar: AppBar(
           title: Text('تقييم ${widget.itemName}'),
-          backgroundColor: const Color(0xFF5E35B1),
+          backgroundColor: AppTheme.primary,
           foregroundColor: Colors.white,
           centerTitle: true,
         ),
@@ -234,7 +235,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
           child: ElevatedButton(
             onPressed: _isSubmitting ? null : _submitReview,
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF5E35B1),
+              backgroundColor: AppTheme.primary,
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10)),
@@ -362,10 +363,10 @@ class _ReviewScreenState extends State<ReviewScreen> {
                 width: double.infinity,
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF5E35B1).withValues(alpha: 0.08),
+                  color: AppTheme.primary.withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(
-                      color: const Color(0xFF5E35B1).withValues(alpha: 0.25)),
+                      color: AppTheme.primary.withValues(alpha: 0.25)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -373,13 +374,13 @@ class _ReviewScreenState extends State<ReviewScreen> {
                     Row(
                       children: [
                         const Icon(Icons.store,
-                            size: 16, color: Color(0xFF5E35B1)),
+                            size: 16, color: AppTheme.primary),
                         const SizedBox(width: 6),
                         const Text('رد البائع',
                             style: TextStyle(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 12,
-                                color: Color(0xFF5E35B1))),
+                                color: AppTheme.primary)),
                         const Spacer(),
                         if (repliedAt != null)
                           Text(

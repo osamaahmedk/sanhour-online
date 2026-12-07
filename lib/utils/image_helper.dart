@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:image_cropper/image_cropper.dart';
 
+import 'app_theme.dart';
 /// نسب الأبعاد لكل نوع محتوى
 enum ImageRatio {
   square, // 1:1  — شعار المحل (لوجو)
@@ -62,9 +63,9 @@ class ImageHelper {
           uiSettings: [
             AndroidUiSettings(
               toolbarTitle: _getTitle(ratio),
-              toolbarColor: const Color(0xFF5E35B1),
+              toolbarColor: AppTheme.primary,
               toolbarWidgetColor: Colors.white,
-              activeControlsWidgetColor: const Color(0xFF5E35B1),
+              activeControlsWidgetColor: AppTheme.primary,
               initAspectRatio: _getInitAspectRatio(ratio),
               lockAspectRatio: ratio != ImageRatio.free,
               hideBottomControls: false,
@@ -206,17 +207,17 @@ class ImageHelper {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 16),
         decoration: BoxDecoration(
-          color: const Color(0xFF5E35B1).withValues(alpha: 0.08),
+          color: AppTheme.primary.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-              color: const Color(0xFF5E35B1).withValues(alpha: 0.2)),
+              color: AppTheme.primary.withValues(alpha: 0.2)),
         ),
         child: Column(children: [
-          Icon(icon, color: const Color(0xFF5E35B1), size: 32),
+          Icon(icon, color: AppTheme.primary, size: 32),
           const SizedBox(height: 8),
           Text(label,
               style: const TextStyle(
-                  color: Color(0xFF5E35B1), fontWeight: FontWeight.w600)),
+                  color: AppTheme.primary, fontWeight: FontWeight.w600)),
         ]),
       ),
     );
@@ -230,7 +231,7 @@ class ImageHelper {
         const SizedBox(width: 8),
         Expanded(child: Text(hint, style: const TextStyle(fontSize: 13))),
       ]),
-      backgroundColor: const Color(0xFF5E35B1),
+      backgroundColor: AppTheme.primary,
       duration: const Duration(seconds: 3),
       behavior: SnackBarBehavior.floating,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),

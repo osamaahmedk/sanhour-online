@@ -16,6 +16,7 @@ import 'review_screen.dart';
 import 'login_screen.dart';
 import '../services/analytics_service.dart';
 
+import '../utils/app_theme.dart';
 class DetailScreen extends StatefulWidget {
   final dynamic item;
   const DetailScreen({super.key, required this.item});
@@ -225,7 +226,7 @@ class _DetailScreenState extends State<DetailScreen> {
                                         height: 8,
                                         decoration: BoxDecoration(
                                           color: _currentImageIndex == e.key
-                                              ? const Color(0xFF5E35B1)
+                                              ? AppTheme.primary
                                               : Colors.white60,
                                           borderRadius:
                                               BorderRadius.circular(4),
@@ -271,12 +272,12 @@ class _DetailScreenState extends State<DetailScreen> {
                               horizontal: 10, vertical: 4),
                           decoration: BoxDecoration(
                             color:
-                                const Color(0xFF5E35B1).withValues(alpha: 0.1),
+                                AppTheme.primary.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Text(category,
                               style: const TextStyle(
-                                  color: Color(0xFF5E35B1), fontSize: 12)),
+                                  color: AppTheme.primary, fontSize: 12)),
                         ),
                         const SizedBox(height: 10),
 
@@ -307,7 +308,7 @@ class _DetailScreenState extends State<DetailScreen> {
                                 style: const TextStyle(
                                     fontSize: 26,
                                     fontWeight: FontWeight.bold,
-                                    color: Color(0xFF5E35B1))),
+                                    color: AppTheme.primary)),
                             if (hasPriceDrop && oldPrice > 0) ...[
                               const SizedBox(width: 12),
                               Text('${oldPrice.toStringAsFixed(0)} جنيه',
@@ -432,11 +433,11 @@ class _DetailScreenState extends State<DetailScreen> {
                                             horizontal: 14, vertical: 6),
                                         decoration: BoxDecoration(
                                           color: _selectedColor == color
-                                              ? const Color(0xFF5E35B1)
+                                              ? AppTheme.primary
                                               : Colors.transparent,
                                           border: Border.all(
                                               color: _selectedColor == color
-                                                  ? const Color(0xFF5E35B1)
+                                                  ? AppTheme.primary
                                                   : Colors.grey[400]!),
                                           borderRadius:
                                               BorderRadius.circular(20),
@@ -472,11 +473,11 @@ class _DetailScreenState extends State<DetailScreen> {
                                         height: 46,
                                         decoration: BoxDecoration(
                                           color: _selectedSize == size
-                                              ? const Color(0xFF5E35B1)
+                                              ? AppTheme.primary
                                               : Colors.transparent,
                                           border: Border.all(
                                               color: _selectedSize == size
-                                                  ? const Color(0xFF5E35B1)
+                                                  ? AppTheme.primary
                                                   : Colors.grey[400]!),
                                           borderRadius:
                                               BorderRadius.circular(8),
@@ -562,14 +563,14 @@ class _DetailScreenState extends State<DetailScreen> {
                                         CircleAvatar(
                                           radius: 16,
                                           backgroundColor:
-                                              const Color(0xFF5E35B1)
+                                              AppTheme.primary
                                                   .withValues(alpha: 0.12),
                                           child: Text(
                                             reviewerName.isNotEmpty
                                                 ? reviewerName[0]
                                                 : 'م',
                                             style: const TextStyle(
-                                              color: Color(0xFF5E35B1),
+                                              color: AppTheme.primary,
                                               fontWeight: FontWeight.bold,
                                               fontSize: 13,
                                             ),
@@ -610,7 +611,7 @@ class _DetailScreenState extends State<DetailScreen> {
                                       Container(
                                         padding: const EdgeInsets.all(8),
                                         decoration: BoxDecoration(
-                                          color: const Color(0xFF5E35B1)
+                                          color: AppTheme.primary
                                               .withValues(alpha: 0.06),
                                           borderRadius:
                                               BorderRadius.circular(8),
@@ -621,7 +622,7 @@ class _DetailScreenState extends State<DetailScreen> {
                                           children: [
                                             const Icon(Icons.reply,
                                                 size: 15,
-                                                color: Color(0xFF5E35B1)),
+                                                color: AppTheme.primary),
                                             const SizedBox(width: 6),
                                             Expanded(
                                               child: Text(
@@ -652,7 +653,7 @@ class _DetailScreenState extends State<DetailScreen> {
               bottom: 20,
               right: 20,
               child: FloatingActionButton.extended(
-                backgroundColor: const Color(0xFF5E35B1),
+                backgroundColor: AppTheme.primary,
                 foregroundColor: Colors.white,
                 onPressed: () {
                   final auth = context.read<AuthProvider>();
@@ -709,7 +710,7 @@ class _DetailScreenState extends State<DetailScreen> {
               child: const Text('لاحقاً')),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF5E35B1)),
+                backgroundColor: AppTheme.primary),
             onPressed: () {
               Navigator.pop(context);
               Navigator.push(context,

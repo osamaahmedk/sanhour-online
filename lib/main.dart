@@ -563,7 +563,7 @@ class _CollectionDetailById extends StatelessWidget {
           return Scaffold(
             appBar: AppBar(
                 title: const Text('القائمة'),
-                backgroundColor: const Color(0xFF5E35B1),
+                backgroundColor: AppTheme.primary,
                 foregroundColor: Colors.white),
             body: const Center(child: Text('عذراً، هذه القائمة غير موجودة أو حُذفت')),
           );

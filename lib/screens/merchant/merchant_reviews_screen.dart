@@ -8,6 +8,7 @@ import 'package:sanhour_online/widgets/cached_image.dart';
 import 'package:sanhour_online/widgets/custom_app_bar.dart';
 import 'package:sanhour_online/widgets/empty_state_widget.dart';
 
+import '../../utils/app_theme.dart';
 class MerchantReviewsScreen extends StatefulWidget {
   final String shopId;
 
@@ -386,7 +387,7 @@ class _MerchantReviewsScreenState extends State<MerchantReviewsScreen> {
                 onTap: () => _showReplyDialog(review),
                 child: const Text('تعديل الرد',
                     style:
-                        TextStyle(color: Color(0xFF5E35B1), fontSize: 12)),
+                        TextStyle(color: AppTheme.primary, fontSize: 12)),
               ),
             ],
           ),

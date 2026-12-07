@@ -12,6 +12,7 @@ import '../services/media_upload_service.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../utils/constants.dart';
 
+import '../utils/app_theme.dart';
 class AccountEditScreen extends StatefulWidget {
   const AccountEditScreen({super.key});
 
@@ -124,17 +125,17 @@ class _AccountEditScreenState extends State<AccountEditScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 16),
         decoration: BoxDecoration(
-          color: const Color(0xFF5E35B1).withValues(alpha: 0.08),
+          color: AppTheme.primary.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-              color: const Color(0xFF5E35B1).withValues(alpha: 0.3)),
+              color: AppTheme.primary.withValues(alpha: 0.3)),
         ),
         child: Column(children: [
-          Icon(icon, color: const Color(0xFF5E35B1), size: 32),
+          Icon(icon, color: AppTheme.primary, size: 32),
           const SizedBox(height: 8),
           Text(label,
               style: const TextStyle(
-                  color: Color(0xFF5E35B1), fontWeight: FontWeight.w600)),
+                  color: AppTheme.primary, fontWeight: FontWeight.w600)),
         ]),
       ),
     );
@@ -375,7 +376,7 @@ class _AccountEditScreenState extends State<AccountEditScreen> {
             ElevatedButton(
               onPressed: _isLinking ? null : onPressed,
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF5E35B1),
+                backgroundColor: AppTheme.primary,
                 foregroundColor: Colors.white,
                 padding:
                     const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -426,7 +427,7 @@ class _AccountEditScreenState extends State<AccountEditScreen> {
       appBar: AppBar(
         title: const Text('تعديل الحساب',
             style: TextStyle(fontWeight: FontWeight.bold)),
-        backgroundColor: const Color(0xFF5E35B1),
+        backgroundColor: AppTheme.primary,
         foregroundColor: Colors.white,
         centerTitle: true,
         actions: [
@@ -459,7 +460,7 @@ class _AccountEditScreenState extends State<AccountEditScreen> {
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         border: Border.all(
-                            color: const Color(0xFF5E35B1), width: 3),
+                            color: AppTheme.primary, width: 3),
                       ),
                       child: ClipOval(
                         child: Stack(
@@ -518,7 +519,7 @@ class _AccountEditScreenState extends State<AccountEditScreen> {
                       child: Container(
                         padding: const EdgeInsets.all(6),
                         decoration: const BoxDecoration(
-                            color: Color(0xFF5E35B1), shape: BoxShape.circle),
+                            color: AppTheme.primary, shape: BoxShape.circle),
                         child: _isUploadingPhoto
                             ? const SizedBox(
                                 width: 16,
@@ -651,7 +652,7 @@ class _AccountEditScreenState extends State<AccountEditScreen> {
               child: ElevatedButton(
                 onPressed: _isSaving ? null : _save,
                 style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF5E35B1),
+                    backgroundColor: AppTheme.primary,
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12)),
@@ -676,7 +677,7 @@ class _AccountEditScreenState extends State<AccountEditScreen> {
 
   Widget _avatar(AppUser? user) {
     return Container(
-      color: const Color(0xFF5E35B1),
+      color: AppTheme.primary,
       child: Center(
         child: Text(
           user?.name.isNotEmpty == true
@@ -695,5 +696,5 @@ class _AccountEditScreenState extends State<AccountEditScreen> {
       style: const TextStyle(
           fontSize: 14,
           fontWeight: FontWeight.w600,
-          color: Color(0xFF5E35B1)));
+          color: AppTheme.primary));
 }

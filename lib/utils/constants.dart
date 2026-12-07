@@ -27,8 +27,8 @@ class AppConstants {
   static const String appBuildNumber = '1';
 
   // الألوان الأساسية
-  static const Color primaryColor = Color(0xFF5E35B1);
-  static const Color secondaryColor = Color(0xFF7B1FA2);
+  static const Color primaryColor = Color(0xFF3D6B5E);
+  static const Color secondaryColor = Color(0xFF73A899);
   static const Color accentColor = Color(0xFFAB47BC);
   static const Color backgroundColor = Color(0xFFF8F9FA);
   static const Color surfaceColor = Color(0xFFFFFFFF);

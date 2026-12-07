@@ -23,6 +23,7 @@ import '../widgets/category_list.dart';
 // ✅ Pro #214: Shimmer loading
 import '../widgets/shimmer_loader.dart';
 
+import '../utils/app_theme.dart';
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -213,7 +214,7 @@ class _HomeScreenState extends State<HomeScreen> {
         body: SafeArea(
           child: RefreshIndicator(
             onRefresh: _refreshData,
-            color: const Color(0xFF5E35B1),
+            color: AppTheme.primary,
             child: Consumer<ShopsProvider>(
               builder: (context, provider, _) {
                 _buildShuffleList(provider);
@@ -278,14 +279,14 @@ class _HomeScreenState extends State<HomeScreen> {
                         expandedHeight: 110,
                       backgroundColor: isDark
                           ? const Color(0xFF211E3A)
-                          : const Color(0xFF5E35B1),
+                          : AppTheme.primary,
                       automaticallyImplyLeading: false,
                       flexibleSpace: FlexibleSpaceBar(
                         collapseMode: CollapseMode.pin,
                         background: Container(
                           color: isDark
                               ? const Color(0xFF211E3A)
-                              : const Color(0xFF5E35B1),
+                              : AppTheme.primary,
                         ),
                       ),
                       title: Row(
@@ -532,7 +533,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ..._regions.map((r) => ListTile(
                 title: Text(r),
                 leading: const Icon(Icons.location_on_outlined,
-                    color: Color(0xFF5E35B1)),
+                    color: AppTheme.primary),
                 onTap: () {
                   Navigator.pop(context);
                   context.read<ShopsProvider>().filterByRegion(r);
@@ -569,7 +570,7 @@ class _HomeScreenState extends State<HomeScreen> {
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
             gradient: const LinearGradient(
-              colors: [Color(0xFF5E35B1), Color(0xFF3949AB)],
+              colors: [AppTheme.primary, AppTheme.primaryDark],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
@@ -598,7 +599,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     onPressed: () => MainScreen.switchTab(MainScreen.dealerTab),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.white,
-                      foregroundColor: const Color(0xFF5E35B1),
+                      foregroundColor: AppTheme.primary,
                       padding: const EdgeInsets.symmetric(
                           horizontal: 20, vertical: 10),
                       shape: RoundedRectangleBorder(
@@ -802,7 +803,7 @@ class _HomeScreenState extends State<HomeScreen> {
             TextButton(
               onPressed: onViewAll,
               child: const Text('عرض الكل',
-                  style: TextStyle(color: Color(0xFF5E35B1), fontSize: 13)),
+                  style: TextStyle(color: AppTheme.primary, fontSize: 13)),
             ),
         ],
       ),
@@ -828,10 +829,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 onPressed: () =>
                     setState(() => _buildShuffleList(provider, force: true)),
                 icon: const Icon(Icons.shuffle,
-                    size: 16, color: Color(0xFF5E35B1)),
+                    size: 16, color: AppTheme.primary),
                 label: const Text('خلّط',
                     style:
-                        TextStyle(color: Color(0xFF5E35B1), fontSize: 13)),
+                        TextStyle(color: AppTheme.primary, fontSize: 13)),
               ),
             ],
           ),
@@ -861,7 +862,7 @@ class _HomeScreenState extends State<HomeScreen> {
             icon: const Icon(Icons.refresh),
             label: const Text('تحديث'),
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF5E35B1),
+              backgroundColor: AppTheme.primary,
               foregroundColor: Colors.white,
               padding:
                   const EdgeInsets.symmetric(horizontal: 32, vertical: 12),

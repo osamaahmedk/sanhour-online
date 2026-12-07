@@ -20,6 +20,7 @@ import '../services/analytics_service.dart';
 import '../services/stats_service.dart';
 import '../utils/constants.dart';
 
+import '../utils/app_theme.dart';
 class ShopDetailScreen extends StatefulWidget {
   final Shop shop;
   const ShopDetailScreen({super.key, required this.shop});
@@ -152,7 +153,7 @@ class _ShopDetailScreenState extends State<ShopDetailScreen>
               child: const Text('لاحقاً')),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF5E35B1)),
+                backgroundColor: AppTheme.primary),
             onPressed: () {
               Navigator.pop(context);
               Navigator.push(context,
@@ -199,7 +200,7 @@ class _ShopDetailScreenState extends State<ShopDetailScreen>
     return Scaffold(
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _openReviewScreen,
-        backgroundColor: const Color(0xFF5E35B1),
+        backgroundColor: AppTheme.primary,
         icon: const Icon(Icons.rate_review, color: Colors.white),
         label:
             const Text('أضف تقييم', style: TextStyle(color: Colors.white)),
@@ -225,9 +226,9 @@ class _ShopDetailScreenState extends State<ShopDetailScreen>
                 controller: _tabController,
                 labelColor: isDark
                     ? const Color(0xFFB39DDB)
-                    : const Color(0xFF5E35B1),
+                    : AppTheme.primary,
                 unselectedLabelColor: Colors.grey,
-                indicatorColor: const Color(0xFF5E35B1),
+                indicatorColor: AppTheme.primary,
                 isScrollable: true,
                 tabs: [
                   const Tab(
@@ -297,7 +298,7 @@ class _ShopDetailScreenState extends State<ShopDetailScreen>
       expandedHeight: 260,
       floating: false,
       pinned: true,
-      backgroundColor: const Color(0xFF5E35B1),
+      backgroundColor: AppTheme.primary,
       title: scrolled
           ? Text(widget.shop.name, style: const TextStyle(fontSize: 17))
           : null,
@@ -382,7 +383,7 @@ class _ShopDetailScreenState extends State<ShopDetailScreen>
                                   ),
                                 )
                               : const Icon(Icons.storefront,
-                                  size: 28, color: Color(0xFF5E35B1)),
+                                  size: 28, color: AppTheme.primary),
                         ),
                       ),
                     ),
@@ -460,7 +461,7 @@ class _ShopDetailScreenState extends State<ShopDetailScreen>
                     ? 'اتصال  (${widget.shop.phone})'
                     : 'لا يوجد هاتف'),
                 style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF5E35B1),
+                    backgroundColor: AppTheme.primary,
                     foregroundColor: Colors.white),
               )),
               const SizedBox(width: 10),
@@ -586,7 +587,7 @@ class _ShopDetailScreenState extends State<ShopDetailScreen>
                   padding: const EdgeInsets.symmetric(vertical: 6),
                   child: Row(children: [
                     const Icon(Icons.map_outlined,
-                        color: Color(0xFF5E35B1), size: 20),
+                        color: AppTheme.primary, size: 20),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -599,7 +600,7 @@ class _ShopDetailScreenState extends State<ShopDetailScreen>
                       'عرض على الخريطة 🗺️',
                       style: TextStyle(
                         fontSize: 12,
-                        color: Color(0xFF5E35B1),
+                        color: AppTheme.primary,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
@@ -614,7 +615,7 @@ class _ShopDetailScreenState extends State<ShopDetailScreen>
               _sectionHeader('مواعيد العمل'),
               Row(children: [
                 const Icon(Icons.access_time,
-                    color: Color(0xFF5E35B1), size: 20),
+                    color: AppTheme.primary, size: 20),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(widget.shop.workingHours,
@@ -762,7 +763,7 @@ class _ShopDetailScreenState extends State<ShopDetailScreen>
               return ChoiceChip(
                 label: Text(cat),
                 selected: sel,
-                selectedColor: const Color(0xFF5E35B1),
+                selectedColor: AppTheme.primary,
                 labelStyle: TextStyle(
                   color: sel
                       ? Colors.white
@@ -813,7 +814,7 @@ class _ShopDetailScreenState extends State<ShopDetailScreen>
                     padding:
                         const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF5E35B1).withValues(alpha: 0.85),
+                      color: AppTheme.primary.withValues(alpha: 0.85),
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: const Text(
@@ -856,7 +857,7 @@ class _ShopDetailScreenState extends State<ShopDetailScreen>
               Row(children: [
                 Text('${p.price.toStringAsFixed(0)} جنيه',
                     style: const TextStyle(
-                        color: Color(0xFF5E35B1),
+                        color: AppTheme.primary,
                         fontWeight: FontWeight.bold)),
                 if (p.hasPriceDrop) ...[
                   const SizedBox(width: 6),
@@ -989,11 +990,11 @@ class _ShopDetailScreenState extends State<ShopDetailScreen>
               width: 52,
               height: 52,
               decoration: BoxDecoration(
-                color: const Color(0xFF5E35B1).withValues(alpha: 0.1),
+                color: AppTheme.primary.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: const Icon(Icons.miscellaneous_services,
-                  color: Color(0xFF5E35B1)),
+                  color: AppTheme.primary),
             ),
             title: Text(s['name'] ?? '',
                 style: const TextStyle(fontWeight: FontWeight.bold)),
@@ -1007,7 +1008,7 @@ class _ShopDetailScreenState extends State<ShopDetailScreen>
             trailing: s['price'] != null && (s['price'] as num) > 0
                 ? Text('${s['price']} ج',
                     style: const TextStyle(
-                        color: Color(0xFF5E35B1),
+                        color: AppTheme.primary,
                         fontWeight: FontWeight.bold,
                         fontSize: 15))
                 : null,
@@ -1035,7 +1036,7 @@ class _ShopDetailScreenState extends State<ShopDetailScreen>
           margin: const EdgeInsets.all(16),
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: const Color(0xFF5E35B1).withValues(alpha: 0.06),
+            color: AppTheme.primary.withValues(alpha: 0.06),
             borderRadius: BorderRadius.circular(12),
           ),
           child: Row(children: [
@@ -1044,7 +1045,7 @@ class _ShopDetailScreenState extends State<ShopDetailScreen>
                   style: const TextStyle(
                       fontSize: 40,
                       fontWeight: FontWeight.bold,
-                      color: Color(0xFF5E35B1))),
+                      color: AppTheme.primary)),
               Row(
                   children: List.generate(
                       5,
@@ -1106,7 +1107,7 @@ class _ShopDetailScreenState extends State<ShopDetailScreen>
               icon: const Icon(Icons.add_comment),
               label: const Text('أضف أول تقييم'),
               style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF5E35B1),
+                  backgroundColor: AppTheme.primary,
                   foregroundColor: Colors.white),
             ),
           ]),
@@ -1134,11 +1135,11 @@ class _ShopDetailScreenState extends State<ShopDetailScreen>
                         CircleAvatar(
                           radius: 18,
                           backgroundColor:
-                              const Color(0xFF5E35B1).withValues(alpha: 0.15),
+                              AppTheme.primary.withValues(alpha: 0.15),
                           child: Text(
                             uName.isNotEmpty ? uName[0] : 'م',
                             style: const TextStyle(
-                                color: Color(0xFF5E35B1),
+                                color: AppTheme.primary,
                                 fontWeight: FontWeight.bold),
                           ),
                         ),
@@ -1196,11 +1197,11 @@ class _ShopDetailScreenState extends State<ShopDetailScreen>
                           width: double.infinity,
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF5E35B1)
+                            color: AppTheme.primary
                                 .withValues(alpha: 0.08),
                             borderRadius: BorderRadius.circular(8),
                             border: Border.all(
-                              color: const Color(0xFF5E35B1)
+                              color: AppTheme.primary
                                   .withValues(alpha: 0.25),
                             ),
                           ),
@@ -1208,7 +1209,7 @@ class _ShopDetailScreenState extends State<ShopDetailScreen>
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               const Icon(Icons.reply,
-                                  size: 16, color: Color(0xFF5E35B1)),
+                                  size: 16, color: AppTheme.primary),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(

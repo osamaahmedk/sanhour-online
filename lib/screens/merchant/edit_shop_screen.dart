@@ -14,6 +14,7 @@ import '../../widgets/media_gallery_picker_widget.dart';
 import '../../services/media_upload_service.dart';
 import '../../services/shop_service.dart';
 
+import '../../utils/app_theme.dart';
 class EditShopScreen extends StatefulWidget {
   final Shop shop;
   const EditShopScreen({super.key, required this.shop});
@@ -254,7 +255,7 @@ class _EditShopScreenState extends State<EditShopScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('تعديل بيانات المتجر'),
-        backgroundColor: const Color(0xFF5E35B1),
+        backgroundColor: AppTheme.primary,
         foregroundColor: Colors.white,
       ),
       body: Form(
@@ -382,7 +383,7 @@ class _EditShopScreenState extends State<EditShopScreen> {
                     value: _overallGalleryProgress,
                     minHeight: 8,
                     backgroundColor: Colors.grey.shade200,
-                    color: const Color(0xFF5E35B1),
+                    color: AppTheme.primary,
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -391,7 +392,7 @@ class _EditShopScreenState extends State<EditShopScreen> {
                     'جارٍ رفع الوسائط... ${(_overallGalleryProgress * 100).round()}%',
                     style: const TextStyle(
                         fontSize: 12,
-                        color: Color(0xFF5E35B1),
+                        color: AppTheme.primary,
                         fontWeight: FontWeight.w600),
                   ),
                 ),
@@ -495,7 +496,7 @@ class _EditShopScreenState extends State<EditShopScreen> {
                         : 'معرّف المالك الحالي: ${widget.shop.ownerId}',
                     border: const OutlineInputBorder(),
                     prefixIcon: const Icon(Icons.manage_accounts_outlined,
-                        color: Color(0xFF5E35B1)),
+                        color: AppTheme.primary),
                   ),
                 ),
               ],

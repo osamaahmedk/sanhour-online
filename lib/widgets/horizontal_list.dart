@@ -11,6 +11,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'cached_image.dart';
 import 'tactile_button.dart';
 
+import '../utils/app_theme.dart';
 class HorizontalList extends StatelessWidget {
   final String title;
   final String type;
@@ -240,7 +241,7 @@ class _HorizontalCard extends StatelessWidget {
               const SizedBox(height: 4),
               Text('${product.price.toStringAsFixed(0)} جنيه',
                   style: const TextStyle(
-                      color: Color(0xFF5E35B1),
+                      color: AppTheme.primary,
                       fontWeight: FontWeight.bold,
                       fontSize: 13)),
               if (product.hasPriceDrop && product.oldPrice > 0)

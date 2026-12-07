@@ -7,6 +7,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../utils/app_theme.dart';
 /// أنواع المحتوى القابل للمشاركة
 enum ShareableType {
   shop,
@@ -254,7 +255,7 @@ $link
               const SizedBox(height: 16),
               Row(
                 children: [
-                  const Icon(Icons.share, color: Color(0xFF5E35B1)),
+                  const Icon(Icons.share, color: AppTheme.primary),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(
@@ -317,7 +318,7 @@ $link
                         padding: const EdgeInsets.symmetric(
                             horizontal: 10, vertical: 6),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF5E35B1),
+                          color: AppTheme.primary,
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: const Text(
@@ -345,7 +346,7 @@ $link
                   icon: const Icon(Icons.ios_share),
                   label: const Text('مشاركة عبر التطبيقات'),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF5E35B1),
+                    backgroundColor: AppTheme.primary,
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12)),

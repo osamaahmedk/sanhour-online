@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:sensors_plus/sensors_plus.dart';
 import '../screens/report_problem_screen.dart';
 
+import '../utils/app_theme.dart';
 class ShakeToReportWrapper extends StatefulWidget {
   final Widget child;
   final bool enabled;
@@ -81,7 +82,7 @@ class _ShakeToReportWrapperState extends State<ShakeToReportWrapper> {
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
           title: const Row(
             children: [
-              Icon(Icons.vibration, color: Color(0xFF5E35B1)),
+              Icon(Icons.vibration, color: AppTheme.primary),
               SizedBox(width: 10),
               Expanded(
                 child: Text(

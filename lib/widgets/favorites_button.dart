@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/favorites_provider.dart';
 
+import '../utils/app_theme.dart';
 class FavoriteButton extends StatelessWidget {
   final dynamic item;
   final double iconSize;
@@ -182,7 +183,7 @@ class _AddToCollectionSheetState extends State<_AddToCollectionSheet> {
                                 : null,
                           ),
                           value: isIncluded,
-                          activeColor: const Color(0xFF5E35B1),
+                          activeColor: AppTheme.primary,
                           onChanged: (val) async {
                             if (val == true) {
                               await provider.addItemToCollection(

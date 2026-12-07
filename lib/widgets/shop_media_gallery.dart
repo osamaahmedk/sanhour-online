@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'cached_image.dart';
 
+import '../utils/app_theme.dart';
 class ShopMediaGallery extends StatefulWidget {
   final List<String> mediaUrls;
   final List<String> mediaTypes;
@@ -71,7 +72,7 @@ class _ShopMediaGalleryState extends State<ShopMediaGallery> {
           child: Row(
             children: [
               const Icon(Icons.photo_library_outlined,
-                  color: Color(0xFF5E35B1), size: 20),
+                  color: AppTheme.primary, size: 20),
               const SizedBox(width: 8),
               const Text(
                 'صور المحل',
@@ -120,7 +121,7 @@ class _ShopMediaGalleryState extends State<ShopMediaGallery> {
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
                         color: safeIndex == i
-                            ? const Color(0xFF5E35B1)
+                            ? AppTheme.primary
                             : Colors.transparent,
                         width: 2.5,
                       ),

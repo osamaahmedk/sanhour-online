@@ -14,6 +14,7 @@ import '../services/media_upload_service.dart';
 import '../utils/constants.dart';
 import 'main_screen.dart';
 
+import '../utils/app_theme.dart';
 class CompleteProfileScreen extends StatefulWidget {
   const CompleteProfileScreen({super.key});
 
@@ -150,7 +151,7 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('إعداد حسابك الجديد'),
-        backgroundColor: const Color(0xFF5E35B1),
+        backgroundColor: AppTheme.primary,
         foregroundColor: Colors.white,
         automaticallyImplyLeading: false,
         actions: [
@@ -190,10 +191,10 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                           height: 96,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: const Color(0xFF5E35B1)
+                            color: AppTheme.primary
                                 .withValues(alpha: isDark ? 0.22 : 0.10),
                             border: Border.all(
-                              color: const Color(0xFF5E35B1),
+                              color: AppTheme.primary,
                               width: 2.5,
                             ),
                           ),
@@ -201,7 +202,7 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                             child: _pickedPhoto != null
                                 ? Image.file(_pickedPhoto!, fit: BoxFit.cover)
                                 : const Icon(Icons.person_add_alt_1,
-                                    size: 42, color: Color(0xFF5E35B1)),
+                                    size: 42, color: AppTheme.primary),
                           ),
                         ),
                       ),
@@ -213,7 +214,7 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                           child: Container(
                             padding: const EdgeInsets.all(6),
                             decoration: const BoxDecoration(
-                              color: Color(0xFF5E35B1),
+                              color: AppTheme.primary,
                               shape: BoxShape.circle,
                             ),
                             child: const Icon(Icons.camera_alt,
@@ -352,7 +353,7 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                   height: 52,
                   child: ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF5E35B1),
+                      backgroundColor: AppTheme.primary,
                       foregroundColor: Colors.white,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),
@@ -428,7 +429,7 @@ class _SuccessDialogState extends State<_SuccessDialog>
                 width: 80,
                 height: 80,
                 decoration: const BoxDecoration(
-                  color: Color(0xFF5E35B1),
+                  color: AppTheme.primary,
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(Icons.check, color: Colors.white, size: 44),
@@ -441,7 +442,7 @@ class _SuccessDialogState extends State<_SuccessDialog>
                     fontWeight: FontWeight.bold,
                     color: isDark
                         ? const Color(0xFFB39DDB)
-                        : const Color(0xFF5E35B1)),
+                        : AppTheme.primary),
               ),
               const SizedBox(height: 8),
               const Text(
